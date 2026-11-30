@@ -102,9 +102,9 @@ func TestAccLogoutSettings_MinimalMaximal(t *testing.T) {
 			},
 			{
 				// Complete model with reordering of lists and sets
+				// (sets are unordered in state, so the same checks apply)
 				Config: logoutSettings_CompleteReorderedHCL(resourceName),
-				//TODO update checks if different results are expected after reordering
-				Check: logoutSettings_CheckComputedValuesComplete(resourceName),
+				Check:  logoutSettings_CheckComputedValuesComplete(resourceName),
 			},
 			{
 				// Test importing the resource
@@ -192,9 +192,8 @@ func logoutSettings_MinimalHCL(resourceName string) string {
 
 resource "pingone_logout_settings" "%[2]s" {
   environment_id = data.pingone_environment.general_test.id
-  // TODO set values for minimal fields
-  enable_alt_oidc_post_logout_uri_validation = //TODO
-  enable_cross_protocol_slo = //TODO
+  enable_alt_oidc_post_logout_uri_validation = false
+  enable_cross_protocol_slo                  = false
 }
 `, acctest.GenericSandboxEnvironment(), resourceName)
 }
@@ -206,10 +205,12 @@ func logoutSettings_CompleteHCL(resourceName string) string {
 
 resource "pingone_logout_settings" "%[2]s" {
   environment_id = data.pingone_environment.general_test.id
-  // TODO set values for complete fields
-  enable_alt_oidc_post_logout_uri_validation = //TODO
-  enable_cross_protocol_slo = //TODO
-  post_logout_redirect_uris = //TODO
+  enable_alt_oidc_post_logout_uri_validation = true
+  enable_cross_protocol_slo                  = true
+  post_logout_redirect_uris = [
+    "https://example.com/logout",
+    "https://example.org/signoff",
+  ]
 }
 `, acctest.GenericSandboxEnvironment(), resourceName)
 }
@@ -221,10 +222,12 @@ func logoutSettings_CompleteReorderedHCL(resourceName string) string {
 
 resource "pingone_logout_settings" "%[2]s" {
   environment_id = data.pingone_environment.general_test.id
-  // TODO set values for complete fields, with ordering changes
-  enable_alt_oidc_post_logout_uri_validation = //TODO
-  enable_cross_protocol_slo = //TODO
-  post_logout_redirect_uris = //TODO
+  enable_alt_oidc_post_logout_uri_validation = true
+  enable_cross_protocol_slo                  = true
+  post_logout_redirect_uris = [
+    "https://example.org/signoff",
+    "https://example.com/logout",
+  ]
 }
 `, acctest.GenericSandboxEnvironment(), resourceName)
 }
@@ -235,31 +238,29 @@ func logoutSettings_NewEnvHCL(environmentName, licenseID, resourceName string) s
 
 resource "pingone_logout_settings" "%[3]s" {
   environment_id = pingone_environment.%[2]s.id
-  // TODO set values for minimal fields
-  enable_alt_oidc_post_logout_uri_validation = //TODO
-  enable_cross_protocol_slo = //TODO
+  enable_alt_oidc_post_logout_uri_validation = false
+  enable_cross_protocol_slo                  = false
 }
 `, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName)
 }
 
 // Validate any computed values when applying minimal HCL
-// TODO remove any values that are not computed from this check
-// TODO set expected values
 func logoutSettings_CheckComputedValuesMinimal(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
-		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "id", "expected_value"),
-		resource.TestCheckTypeSetElemAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "post_logout_redirect_uris.*", "expected_value"),
+		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "id"),
+		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "enable_alt_oidc_post_logout_uri_validation", "false"),
+		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "enable_cross_protocol_slo", "false"),
 	)
 }
 
 // Validate any computed values when applying complete HCL
-// TODO This may not be needed as a separate function from minimal HCL if the expected values match
-// TODO remove any values that are not computed from this check
-// TODO set expected values
 func logoutSettings_CheckComputedValuesComplete(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
-		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "id", "expected_value"),
-		resource.TestCheckTypeSetElemAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "post_logout_redirect_uris.*", "expected_value"),
+		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "id"),
+		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "enable_alt_oidc_post_logout_uri_validation", "true"),
+		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "enable_cross_protocol_slo", "true"),
+		resource.TestCheckTypeSetElemAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "post_logout_redirect_uris.*", "https://example.com/logout"),
+		resource.TestCheckTypeSetElemAttr(fmt.Sprintf("pingone_logout_settings.%s", resourceName), "post_logout_redirect_uris.*", "https://example.org/signoff"),
 	)
 }
 

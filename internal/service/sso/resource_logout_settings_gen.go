@@ -132,8 +132,15 @@ func (state *logoutSettingsResourceModel) readClientResponse(response *managemen
 	idValue := framework.PingOneResourceIDToTF(state.EnvironmentId.ValueString())
 	state.Id = idValue
 	// post_logout_redirect_uris
-	state.PostLogoutRedirectUris, diags = types.SetValueFrom(context.Background(), types.StringType, response.PostLogoutRedirectUris)
-	respDiags.Append(diags...)
+	// The API returns an empty array when no post-logout redirect URIs are
+	// configured; map that to a null set so an unset optional attribute
+	// doesn't produce a perpetual non-empty plan.
+	if len(response.PostLogoutRedirectUris) == 0 {
+		state.PostLogoutRedirectUris = types.SetNull(types.StringType)
+	} else {
+		state.PostLogoutRedirectUris, diags = types.SetValueFrom(context.Background(), types.StringType, response.PostLogoutRedirectUris)
+		respDiags.Append(diags...)
+	}
 	return respDiags
 }
 

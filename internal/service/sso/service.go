@@ -29,6 +29,7 @@ func Resources() []func() resource.Resource {
 		NewGroupRoleAssignmentResource,
 		NewIdentityProviderAttributeResource,
 		NewIdentityProviderResource,
+		NewLogoutSettingsResource,
 		NewPasswordPolicyResource,
 		NewPopulationDefaultIdpResource,
 		NewPopulationDefaultResource,
