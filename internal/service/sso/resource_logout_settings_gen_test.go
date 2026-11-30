@@ -191,7 +191,7 @@ func logoutSettings_MinimalHCL(resourceName string) string {
 		%[1]s
 
 resource "pingone_logout_settings" "%[2]s" {
-  environment_id = data.pingone_environment.general_test.id
+  environment_id                             = data.pingone_environment.general_test.id
   enable_alt_oidc_post_logout_uri_validation = false
   enable_cross_protocol_slo                  = false
 }
@@ -204,7 +204,7 @@ func logoutSettings_CompleteHCL(resourceName string) string {
 		%[1]s
 
 resource "pingone_logout_settings" "%[2]s" {
-  environment_id = data.pingone_environment.general_test.id
+  environment_id                             = data.pingone_environment.general_test.id
   enable_alt_oidc_post_logout_uri_validation = true
   enable_cross_protocol_slo                  = true
   post_logout_redirect_uris = [
@@ -221,7 +221,7 @@ func logoutSettings_CompleteReorderedHCL(resourceName string) string {
 		%[1]s
 
 resource "pingone_logout_settings" "%[2]s" {
-  environment_id = data.pingone_environment.general_test.id
+  environment_id                             = data.pingone_environment.general_test.id
   enable_alt_oidc_post_logout_uri_validation = true
   enable_cross_protocol_slo                  = true
   post_logout_redirect_uris = [
@@ -237,7 +237,7 @@ func logoutSettings_NewEnvHCL(environmentName, licenseID, resourceName string) s
 		%[1]s
 
 resource "pingone_logout_settings" "%[3]s" {
-  environment_id = pingone_environment.%[2]s.id
+  environment_id                             = pingone_environment.%[2]s.id
   enable_alt_oidc_post_logout_uri_validation = false
   enable_cross_protocol_slo                  = false
 }
