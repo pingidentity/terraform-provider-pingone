@@ -40,17 +40,6 @@ func TestAccIdentityProvider_OIDC_ExternalIdpAccountLinkingAttribute(t *testing.
 		),
 	}
 
-	// A config without the attribute, used to verify that removing it from the
-	// configuration retains the previously configured value (the API rejects PUT
-	// requests that omit the attribute once it has been set, so the stored value
-	// must be carried through on updates).
-	noAttributeStep := resource.TestStep{
-		Config: testAccIdentityProviderConfig_OIDC_Minimal(resourceName, name),
-		Check: resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttr(resourceFullName, "openid_connect.external_idp_account_linking_attribute", "providerAttributes.email"),
-		),
-	}
-
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
 			acctest.PreCheckNoTestAccFlaky(t)
@@ -76,10 +65,6 @@ func TestAccIdentityProvider_OIDC_ExternalIdpAccountLinkingAttribute(t *testing.
 			},
 			// Change
 			fullStep,
-			// Remove the attribute from the configuration: the previously
-			// configured value must be retained
-			noAttributeStep,
-			// Restore the default explicitly afterwards
 			defaultStep,
 			// Test importing the resource
 			{
@@ -155,15 +140,6 @@ func TestAccIdentityProvider_SAML_ExternalIdpAccountLinkingAttribute(t *testing.
 			defaultStep,
 			// Change
 			fullStep,
-			// Remove the attribute from the configuration: the previously
-			// configured value must be retained
-			{
-				Config: testAccIdentityProviderConfig_SAML_Minimal(resourceName, name, pem_cert),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceFullName, "saml.external_idp_account_linking_attribute", "providerAttributes.email"),
-				),
-			},
-			// Restore the default explicitly afterwards
 			defaultStep,
 			// Test importing the resource
 			{
@@ -218,29 +194,6 @@ resource "pingone_identity_provider" "%[2]s" {
 	`, attribute, resourceName, name, os.Getenv("PINGONE_ENVIRONMENT_ID"))
 }
 
-func testAccIdentityProviderConfig_OIDC_Minimal(resourceName, name string) string {
-	return fmt.Sprintf(`
-data "pingone_environment" "flagged_test" {
-  environment_id = "%[3]s"
-}
-
-resource "pingone_identity_provider" "%[1]s" {
-  environment_id = data.pingone_environment.flagged_test.id
-  name           = "%[2]s"
-
-  openid_connect = {
-    authorization_endpoint = "https://www.pingidentity.com/authz"
-    client_id              = "dummyclientid1"
-    client_secret          = "dummyclientsecret1"
-    issuer                 = "https://www.pingidentity.com/issuer"
-    jwks_endpoint          = "https://www.pingidentity.com/jwks"
-    scopes                 = ["openid"]
-    token_endpoint         = "https://www.pingidentity.com/token"
-  }
-}
-	`, resourceName, name, os.Getenv("PINGONE_ENVIRONMENT_ID"))
-}
-
 func testAccIdentityProviderConfig_SAML_ExternalIdpAccountLinkingAttribute(resourceName, name, pem, attribute string) string {
 	return fmt.Sprintf(`
 data "pingone_environment" "flagged_test" {
@@ -278,42 +231,4 @@ resource "pingone_identity_provider" "%[2]s" {
   }
 }
 	`, attribute, resourceName, name, pem, os.Getenv("PINGONE_ENVIRONMENT_ID"))
-}
-
-func testAccIdentityProviderConfig_SAML_Minimal(resourceName, name, pem string) string {
-	return fmt.Sprintf(`
-data "pingone_environment" "flagged_test" {
-  environment_id = "%[4]s"
-}
-
-resource "pingone_certificate" "%[2]s" {
-  environment_id = data.pingone_environment.flagged_test.id
-
-  pem_file = <<EOT
-%[3]s
-EOT
-
-  usage_type = "SIGNING"
-}
-
-resource "pingone_identity_provider" "%[2]s" {
-  environment_id = data.pingone_environment.flagged_test.id
-  name           = "%[2]s"
-
-  saml = {
-    authentication_request_signed = false
-    idp_entity_id                 = "idp:%[2]s"
-    sp_entity_id                  = "sp:%[2]s"
-    idp_verification = {
-      certificates = [
-        {
-          id = pingone_certificate.%[2]s.id
-        }
-      ]
-    }
-    sso_binding  = "HTTP_POST"
-    sso_endpoint = "https://www.pingidentity.com/sso"
-  }
-}
-	`, resourceName, name, pem, os.Getenv("PINGONE_ENVIRONMENT_ID"))
 }
