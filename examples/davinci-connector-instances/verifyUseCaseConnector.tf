@@ -96,6 +96,11 @@ resource "pingone_davinci_connector_instance" "verifyUseCaseConnector" {
     value = var.verifyusecaseconnector_property_redirect_url
   }
   property {
+    name  = "referenceSelfie"
+    type  = "string"
+    value = var.verifyusecaseconnector_property_reference_selfie
+  }
+  property {
     name  = "sectionLabelNotification"
     type  = "string"
     value = var.verifyusecaseconnector_property_section_label_notification
