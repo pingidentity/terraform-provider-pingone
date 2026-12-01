@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/pingidentity/pingone-go-sdk-legacy/management"
 	"github.com/pingidentity/terraform-provider-pingone/internal/framework"
@@ -91,8 +92,10 @@ func (r *logoutSettingsResource) Schema(ctx context.Context, req resource.Schema
 			"post_logout_redirect_uris": schema.SetAttribute{
 				ElementType:         types.StringType,
 				Optional:            true,
-				Description:         "The URLs that the browser can be redirected to after logout. Each entry must be an absolute URL, and cannot contain a fragment component. Case-insensitive matching is used to determine whether the URI in the request is allowed. Wildcards are not accepted. PingOne always validates \"post_logout_redirect_uri\" values against this list for requests sent to \"/as/signoff\" and \"/saml20/startslo\". If there is no match, PingOne aborts the logout requests. If \"enableAltOidcPostLogoutUriValidation\" is enabled, the \"post_logout_redirect_uri\" value must match one of these URLs exactly when the OIDC RP-initiated request does not include the \"id_token_hint\" parameter or includes one without a valid ID token as its value, and the request includes the \"post_logout_redirect_uri\" parameter. For WS-Federation sign-off requests to \"/wsf/prp/<appId>\", PingOne always validates the \"wreply\" value against this list. If there is no match, PingOne aborts the logout requests.",
-				MarkdownDescription: "The URLs that the browser can be redirected to after logout. Each entry must be an absolute URL, and cannot contain a fragment component. Case-insensitive matching is used to determine whether the URI in the request is allowed. Wildcards are not accepted. PingOne always validates `post_logout_redirect_uri` values against this list for requests sent to `/as/signoff` and `/saml20/startslo`. If there is no match, PingOne aborts the logout requests. If `enableAltOidcPostLogoutUriValidation` is enabled, the `post_logout_redirect_uri` value must match one of these URLs exactly when the OIDC RP-initiated request does not include the `id_token_hint` parameter or includes one without a valid ID token as its value, and the request includes the `post_logout_redirect_uri` parameter. For WS-Federation sign-off requests to `/wsf/prp/<appId>`, PingOne always validates the `wreply` value against this list. If there is no match, PingOne aborts the logout requests.",
+				Computed:            true,
+				Description:         "The URLs that the browser can be redirected to after logout. Each entry must be an absolute URL, and cannot contain a fragment component. Case-insensitive matching is used to determine whether the URI in the request is allowed. Wildcards are not accepted. PingOne always validates \"post_logout_redirect_uri\" values against this list for requests sent to \"/as/signoff\" and \"/saml20/startslo\". If there is no match, PingOne aborts the logout requests. If \"enableAltOidcPostLogoutUriValidation\" is enabled, the \"post_logout_redirect_uri\" value must match one of these URLs exactly when the OIDC RP-initiated request does not include the \"id_token_hint\" parameter or includes one without a valid ID token as its value, and the request includes the \"post_logout_redirect_uri\" parameter. For WS-Federation sign-off requests to \"/wsf/prp/<appId>\", PingOne always validates the \"wreply\" value against this list. If there is no match, PingOne aborts the logout requests. The default value is \"[]\".",
+				MarkdownDescription: "The URLs that the browser can be redirected to after logout. Each entry must be an absolute URL, and cannot contain a fragment component. Case-insensitive matching is used to determine whether the URI in the request is allowed. Wildcards are not accepted. PingOne always validates `post_logout_redirect_uri` values against this list for requests sent to `/as/signoff` and `/saml20/startslo`. If there is no match, PingOne aborts the logout requests. If `enableAltOidcPostLogoutUriValidation` is enabled, the `post_logout_redirect_uri` value must match one of these URLs exactly when the OIDC RP-initiated request does not include the `id_token_hint` parameter or includes one without a valid ID token as its value, and the request includes the `post_logout_redirect_uri` parameter. For WS-Federation sign-off requests to `/wsf/prp/<appId>`, PingOne always validates the `wreply` value against this list. If there is no match, PingOne aborts the logout requests. The default value is `[]`.",
+				Default:             setdefault.StaticValue(types.SetValueMust(types.StringType, nil)),
 			},
 		},
 	}
@@ -132,18 +135,8 @@ func (state *logoutSettingsResourceModel) readClientResponse(response *managemen
 	idValue := framework.PingOneResourceIDToTF(state.EnvironmentId.ValueString())
 	state.Id = idValue
 	// post_logout_redirect_uris
-	// The API returns an empty array when no post-logout redirect URIs are
-	// configured; map that to a null set so an unset optional attribute
-	// doesn't produce a perpetual non-empty plan.
-	var postLogoutRedirectUrisValue types.Set
-	if len(response.PostLogoutRedirectUris) == 0 {
-		postLogoutRedirectUrisValue = types.SetNull(types.StringType)
-	} else {
-		postLogoutRedirectUrisValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.PostLogoutRedirectUris)
-		respDiags.Append(diags...)
-	}
-
-	state.PostLogoutRedirectUris = postLogoutRedirectUrisValue
+	state.PostLogoutRedirectUris, diags = types.SetValueFrom(context.Background(), types.StringType, response.PostLogoutRedirectUris)
+	respDiags.Append(diags...)
 	return respDiags
 }
 
