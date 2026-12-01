@@ -126,6 +126,11 @@ resource "pingone_davinci_connector_instance" "mfaUseCaseConnector" {
     value = var.mfausecaseconnector_property_email
   }
   property {
+    name  = "enableMfaStatus"
+    type  = "boolean"
+    value = var.mfausecaseconnector_property_enable_mfa_status
+  }
+  property {
     name  = "extension"
     type  = "string"
     value = var.mfausecaseconnector_property_extension
