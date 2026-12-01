@@ -156,12 +156,6 @@ func PreCheckTestAccFlaky(t *testing.T) {
 	}
 }
 
-func PreCheckExternalIdpAccountLinking(t *testing.T) {
-	if v := os.Getenv("TESTACC_EXTERNAL_IDP_ACCOUNT_LINKING"); v != "true" {
-		t.Skip("Skipping test because TESTACC_EXTERNAL_IDP_ACCOUNT_LINKING is not set to true (requires an environment with the external IdP account linking attribute feature enabled)")
-	}
-}
-
 func PreCheckOrganisationName(t *testing.T) {
 	if v := os.Getenv("PINGONE_ORGANIZATION_NAME"); v == "" {
 		t.Fatal("PINGONE_ORGANIZATION_NAME is missing and must be set")
