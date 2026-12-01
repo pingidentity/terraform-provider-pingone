@@ -41,13 +41,13 @@ func TestAccIdentityProvider_OIDC_ExternalIdpAccountLinkingAttribute(t *testing.
 	}
 
 	// A config without the attribute, used to verify that removing it from the
-	// configuration restores the protocol default (the API rejects PUT requests
-	// that omit the attribute once it has been set, so restoring the default is
-	// implemented by explicitly sending the default value).
+	// configuration retains the previously configured value (the API rejects PUT
+	// requests that omit the attribute once it has been set, so the stored value
+	// must be carried through on updates).
 	noAttributeStep := resource.TestStep{
 		Config: testAccIdentityProviderConfig_OIDC_Minimal(resourceName, name),
 		Check: resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttr(resourceFullName, "openid_connect.external_idp_account_linking_attribute", "providerAttributes.sub"),
+			resource.TestCheckResourceAttr(resourceFullName, "openid_connect.external_idp_account_linking_attribute", "providerAttributes.email"),
 		),
 	}
 
@@ -76,11 +76,10 @@ func TestAccIdentityProvider_OIDC_ExternalIdpAccountLinkingAttribute(t *testing.
 			},
 			// Change
 			fullStep,
-			// Remove the attribute from the configuration: the protocol default
-			// must be restored
+			// Remove the attribute from the configuration: the previously
+			// configured value must be retained
 			noAttributeStep,
-			// Re-set an override afterwards to confirm the toggle works both ways
-			fullStep,
+			// Restore the default explicitly afterwards
 			defaultStep,
 			// Test importing the resource
 			{
@@ -156,16 +155,15 @@ func TestAccIdentityProvider_SAML_ExternalIdpAccountLinkingAttribute(t *testing.
 			defaultStep,
 			// Change
 			fullStep,
-			// Remove the attribute from the configuration: the protocol default
-			// must be restored
+			// Remove the attribute from the configuration: the previously
+			// configured value must be retained
 			{
 				Config: testAccIdentityProviderConfig_SAML_Minimal(resourceName, name, pem_cert),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceFullName, "saml.external_idp_account_linking_attribute", "samlAssertion.subject"),
+					resource.TestCheckResourceAttr(resourceFullName, "saml.external_idp_account_linking_attribute", "providerAttributes.email"),
 				),
 			},
-			// Re-set an override afterwards to confirm the toggle works both ways
-			fullStep,
+			// Restore the default explicitly afterwards
 			defaultStep,
 			// Test importing the resource
 			{

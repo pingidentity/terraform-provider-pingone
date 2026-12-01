@@ -18,7 +18,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/pingidentity/pingone-go-sdk-legacy/management"
 	"github.com/pingidentity/terraform-provider-pingone/internal/framework"
-	stringplanmodifierinternal "github.com/pingidentity/terraform-provider-pingone/internal/framework/stringplanmodifier"
 )
 
 // Protocol defaults that the Management API echoes when the override is unset.
@@ -43,17 +42,14 @@ type ExternalIdpAccountLinkingAttributeResourceModel struct {
 func OIDCResourceSchemaItems() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"external_idp_account_linking_attribute": schema.StringAttribute{
-			Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the source attribute from the external identity provider that is used to link accounts with PingOne users.  Custom values must be prefixed with `providerAttributes.` (for example, `providerAttributes.email`).").DefaultValue(identityProviderOIDCDefaultExternalIdpAccountLinkingAttribute).Beta("To use this field, the environment must be enabled with the PingOne feature flag for external identity provider account linking attribute configuration.  Removing this field from the configuration restores the default value.").Description,
+			Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the source attribute from the external identity provider that is used to link accounts with PingOne users.  Custom values must be prefixed with `providerAttributes.` (for example, `providerAttributes.email`).").DefaultValue(identityProviderOIDCDefaultExternalIdpAccountLinkingAttribute).Beta("To use this field, the environment must be enabled with the PingOne feature flag for external identity provider account linking attribute configuration.  Removing this field from the configuration retains the previously configured value; set the field to `providerAttributes.sub` to restore the default value.").Description,
 			Optional:    true,
 			Computed:    true,
 
 			// The API rejects PUT requests that omit the attribute once it has been
-			// set ("cannot be removed once set"), so the plan must always carry a
-			// known value: the stored value when the configuration is unchanged, or
-			// the protocol default when the field is removed from the configuration
-			// (restoring the default, matching the admin console behavior).
+			// set, so the stored value must be carried through on updates (including
+			// when the field is removed from the configuration).
 			PlanModifiers: []planmodifier.String{
-				stringplanmodifierinternal.UseDefaultWhenRemoved(identityProviderOIDCDefaultExternalIdpAccountLinkingAttribute),
 				stringplanmodifier.UseStateForUnknown(),
 			},
 
@@ -70,17 +66,14 @@ func OIDCResourceSchemaItems() map[string]schema.Attribute {
 func SAMLResourceSchemaItems() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"external_idp_account_linking_attribute": schema.StringAttribute{
-			Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the source attribute from the external identity provider that is used to link accounts with PingOne users.  Custom values must be prefixed with `providerAttributes.` (for example, `providerAttributes.email`).").DefaultValue(identityProviderSAMLDefaultExternalIdpAccountLinkingAttribute).Beta("To use this field, the environment must be enabled with the PingOne feature flag for external identity provider account linking attribute configuration.  Removing this field from the configuration restores the default value.").Description,
+			Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the source attribute from the external identity provider that is used to link accounts with PingOne users.  Custom values must be prefixed with `providerAttributes.` (for example, `providerAttributes.email`).").DefaultValue(identityProviderSAMLDefaultExternalIdpAccountLinkingAttribute).Beta("To use this field, the environment must be enabled with the PingOne feature flag for external identity provider account linking attribute configuration.  Removing this field from the configuration retains the previously configured value; set the field to `samlAssertion.subject` to restore the default value.").Description,
 			Optional:    true,
 			Computed:    true,
 
 			// The API rejects PUT requests that omit the attribute once it has been
-			// set ("cannot be removed once set"), so the plan must always carry a
-			// known value: the stored value when the configuration is unchanged, or
-			// the protocol default when the field is removed from the configuration
-			// (restoring the default, matching the admin console behavior).
+			// set, so the stored value must be carried through on updates (including
+			// when the field is removed from the configuration).
 			PlanModifiers: []planmodifier.String{
-				stringplanmodifierinternal.UseDefaultWhenRemoved(identityProviderSAMLDefaultExternalIdpAccountLinkingAttribute),
 				stringplanmodifier.UseStateForUnknown(),
 			},
 
