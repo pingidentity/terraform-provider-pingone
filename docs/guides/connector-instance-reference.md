@@ -18375,6 +18375,7 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `returnUrlLabel` (string): Console display name: "Social Login".
 * `routeClientErrorsToFalseBranch` (string): When a client-side error (NotAllowedError, AbortError, etc.) occurs, the flow proceeds to the False branch and passes the error in the error object. When disabled, if a client-side error occurs, the flow proceeds to the True branch and passes the error as the buttonValue outcome. Console display name: "Route Client Errors to the False Branch".
 * `sectionLabelFido2` (string): Console display name: "FIDO2".
+* `sectionLabelPasswordless` (string): Console display name: "Passwordless".
 * `sectionLabelPingIDDesktopApp` (string): Console display name: "PingID Desktop App".
 * `showContinueButton` (string): When enabled, the user interface includes a button that allows the user to continue the flow. Console display name: "".
 * `theme` (string): Choose a form theme from the themes configured in PingOne environment or use a Theme ID. If no theme is selected, the default active theme will be displayed. Console display name: "Form Theme".
@@ -18636,6 +18637,11 @@ resource "pingone_davinci_connector_instance" "pingOneFormsConnector" {
     name  = "sectionLabelFido2"
     type  = "string"
     value = var.pingoneformsconnector_property_section_label_fido2
+  }
+  property {
+    name  = "sectionLabelPasswordless"
+    type  = "string"
+    value = var.pingoneformsconnector_property_section_label_passwordless
   }
   property {
     name  = "sectionLabelPingIDDesktopApp"
@@ -37040,6 +37046,7 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `probeBiographic` (string): Use this section to add probe biographic fields. Console display name: "Probe Biographic Fields".
 * `redirectMessage` (string): Displayed after document collection and before redirecting to the specified URL. Requires a configured Redirect URL. Limited to 256 characters. Console display name: "Redirect Message".
 * `redirectUrl` (string): The Redirect URL where the user is returned to after document collection. Only secure (https://) URLs are allowed. Console display name: "Redirect URL".
+* `referenceSelfie` (string): Base64 encoded reference selfie for facial-comparison-only verify policy. Console display name: "Reference Selfie".
 * `sectionLabelNotification` (string): Console display name: "Notification Settings".
 * `sectionLabelVerification` (string): Console display name: "Verification Settings".
 * `sectionLabelVerifiedData` (string): Console display name: "Verification Results Data".
@@ -37159,6 +37166,11 @@ resource "pingone_davinci_connector_instance" "verifyUseCaseConnector" {
     name  = "redirectUrl"
     type  = "string"
     value = var.verifyusecaseconnector_property_redirect_url
+  }
+  property {
+    name  = "referenceSelfie"
+    type  = "string"
+    value = var.verifyusecaseconnector_property_reference_selfie
   }
   property {
     name  = "sectionLabelNotification"
@@ -44891,6 +44903,7 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `deviceType` (string): The type of device used during authentication. Console display name: "Device Type".
 * `devices` (string): The PingOne MFA Devices. Console display name: "Devices".
 * `email` (string): The email address to associate with the device. Applies only to devices that use email during authentication. Console display name: "Email".
+* `enableMfaStatus` (boolean): Indicates to enable MFA status of the user during registration. Console display name: "Enable User MFA".
 * `extension` (string): The phone extension for this device. It can include digits, comma, # and *. If there is more than one extension then a comma should separate the extension and the nested extension. Console display name: "Extension".
 * `fido2Settings` (boolean): Show advanced fields for FIDO2 Settings. Console display name: "Show advanced fields".
 * `fidoCompatibility` (string): A string that specifies the FIDO Authenticators that are allowed to be used. Options are FULL (compatible with FIDO2, platform biometrics, and security key) and NONE (not compatible with FIDO). Console display name: "FIDO Compatibility".
@@ -45073,6 +45086,11 @@ resource "pingone_davinci_connector_instance" "mfaUseCaseConnector" {
     name  = "email"
     type  = "string"
     value = var.mfausecaseconnector_property_email
+  }
+  property {
+    name  = "enableMfaStatus"
+    type  = "boolean"
+    value = var.mfausecaseconnector_property_enable_mfa_status
   }
   property {
     name  = "extension"
@@ -47845,26 +47863,6 @@ resource "pingone_davinci_connector_instance" "mitekConnector" {
 ```
 
 
-## No name
-
-Connector ID (`connector.id` in the resource): `pingoneRecognizeConnector`
-
-*No properties*
-
-
-Example:
-```terraform
-resource "pingone_davinci_connector_instance" "pingoneRecognizeConnector" {
-  environment_id = var.pingone_environment_id
-
-  connector = {
-    id = "pingoneRecognizeConnector"
-  }
-  name = "My awesome pingoneRecognizeConnector"
-}
-```
-
-
 ## NuData Security
 
 Connector ID (`connector.id` in the resource): `nudataConnector`
@@ -48366,6 +48364,33 @@ resource "pingone_davinci_connector_instance" "onfidoConnector" {
     name  = "viewTitle"
     type  = "string"
     value = var.onfidoconnector_property_view_title
+  }
+}
+```
+
+
+## Orchestration SDK
+
+Connector ID (`connector.id` in the resource): `sdkIntegratorConnector`
+
+Properties (used under the `properties` block in the resource as a key in the JSON object):
+
+* `customMetadataJson` (string): This property needs to be a properly formatted JSON value. It can contain DaVinci parameters, which will be replaced at runtime. If you are using DaVinci parameters that are of type 'string', you will need to put string quotes around it. Console display name: "Custom Metadata (JSON)".
+
+
+Example:
+```terraform
+resource "pingone_davinci_connector_instance" "sdkIntegratorConnector" {
+  environment_id = var.pingone_environment_id
+
+  connector = {
+    id = "sdkIntegratorConnector"
+  }
+  name = "My awesome sdkIntegratorConnector"
+  property {
+    name  = "customMetadataJson"
+    type  = "string"
+    value = var.sdkintegratorconnector_property_custom_metadata_json
   }
 }
 ```
@@ -70674,8 +70699,8 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `applyIssue` (string): Array of one or more user IDs for which credentials should be issued. Console display name: "Apply Issue for User ID(s)".
 * `applyRevoke` (string): Array of one or more identifiers (UUIDs) of users whose credentials are in a revoke action state and should be revoked. Console display name: "Apply Revoke for User ID(s)".
 * `applyUpdate` (string): Array of one or more identifiers (UUIDs) of users whose credentials are in an update action state and should be updated. Console display name: "Apply Update for User ID(s)".
-* `clientId` (string): The Client ID of your PingOne Worker application. Console display name: "Client ID".
-* `clientSecret` (string): The Client Secret of your PingOne Worker application. Console display name: "Client Secret".
+* `clientId` (string): Optional. The Client ID of your PingOne Worker application. If left empty, the connector uses the flow's home environment. Console display name: "Client ID".
+* `clientSecret` (string): Optional. The Client Secret of your PingOne Worker application. If left empty, the connector uses the flow's home environment. Console display name: "Client Secret".
 * `credentialData` (string): Key-value pairs of credential data to include in the credential body (Map<String, Object>). Console display name: "Credential Data".
 * `credentialDataObject` (string): Pass a JSON object from a previous node as credential data. If provided, this takes priority over the key-value Credential Data field. Console display name: "Credential Data (Object)".
 * `credentialId` (string): Identifier (UUID) of the provisioned user credential. Console display name: "Credential ID".
@@ -70685,7 +70710,7 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `digitalWalletApplicationId` (string): Identifier (UUID) associated with the credential digital wallet app. Console display name: "Digital Wallet Application ID".
 * `digitalWalletId` (string): Identifier (UUID) of the digital wallet associated with the provisioned credential. Console display name: "Digital Wallet ID".
 * `digitalWalletStatus` (string): Status of the wallet. Console display name: "Status".
-* `envId` (string): Your PingOne Environment ID. Console display name: "Environment ID".
+* `envId` (string): Optional. Your PingOne Environment ID. If left empty, the connector uses the flow's home environment. Console display name: "Environment ID".
 * `expirationDate` (string): Expiration Date. Console display name: "Expiration Date".
 * `issuanceRuleId` (string): Identifier (UUID) of the credential issuance rule. Console display name: "Issuance Rule ID".
 * `issuerFilterDids` (string): Array of unique decentralized identifiers (DIDs) to be searched for the Issuer of the presented credential (OPENID4VP only). Console display name: "Filter by DIDs".
@@ -70693,7 +70718,7 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `message` (string): A message shown to the user by the compatible wallet app to alert the user. Console display name: "Message".
 * `notificationMethods` (string): Console display name: "Notification Methods".
 * `protocol` (string): Protocol to use for verification; can be OPENID4VP or NATIVE. Defaults to NATIVE. Console display name: "Protocol".
-* `region` (string): The region your PingOne environment is in. Console display name: "Region".
+* `region` (string): The region your PingOne environment is in. Ignored when no environment field is configured. Console display name: "Region".
 * `reqCredType` (string): The ID of the credential type to be verified. Console display name: "Credential Type".
 * `requestedCredKeys` (string): Array of strings that identify the key names for selective disclosure to return from the credential. Console display name: "Requested Credential Keys".
 * `requestedCredentials` (string): Requested Credentials. Variable Name =>credential type, value=>(comma separated keys). Console display name: "Requested Credentials".
@@ -71923,6 +71948,141 @@ resource "pingone_davinci_connector_instance" "pingOneIntegrationsConnector" {
 ```
 
 
+## PingOne Recognize
+
+Connector ID (`connector.id` in the resource): `pingOneRecognizeConnector`
+
+Properties (used under the `properties` block in the resource as a key in the JSON object):
+
+* `apiKey` (string): Enter the Secret API key created in your Recognize tenant. Console display name: "Secret API Key".
+* `authenticationCustomTheme` (string): Optional JSON object that replaces the SDK component.themeOptions. See the Recognize Web SDK theme reference for the schema (colors, elements). Leave blank to use the connector-built theme derived from PingOne branding. Console display name: "Authentication Custom Theme (JSON Object)".
+* `button` (string): Console display name: "Submit".
+* `customerName` (string): The unique customer name used to identify your Recognize tenant, such as “ping_us”. Console display name: "Customer Name".
+* `enableMobileSdk` (string): Enable to hand biometric operations to the PingOne Recognize Mobile SDK in native iOS and Android apps. Console display name: "Enable Mobile SDK".
+* `enrollmentCustomTheme` (string): Optional JSON object that replaces the SDK component.themeOptions. See the Recognize Web SDK theme reference for the schema (colors, elements). Leave blank to use the connector-built theme derived from PingOne branding. Console display name: "Enrollment Custom Theme (JSON Object)".
+* `htmlConfigAuthenticationForm` (string): Console display name: "".
+* `htmlConfigEnrollmentForm` (string): Console display name: "".
+* `image` (string): Base64-encoded JPEG image of the user. Console display name: "Image (Base64)".
+* `livenessConfiguration` (string): The liveness security level used by the mobile SDK during the biometric operation. Sent under mobileSDKOptions. Defaults to LEVEL_1. Console display name: "Liveness Security Level".
+* `livenessEnvironmentAware` (string): Enhances liveness detection with environmental signals during native biometric operations. Sent under mobileSDKOptions. Defaults to false. Console display name: "Environment Aware Liveness Detection".
+* `mobileApiKey` (string): Enter the Mobile API key created in your Recognize Tenant. Console display name: "Mobile API Key".
+* `mobileSDKOptions` (string): Add Recognize Mobile SDK configuration options and their values. Camera Delay and Presentation Style are available in the Property Name dropdown; other option names can be typed as needed. Camera Delay takes a number of seconds (defaults: 2 for enrollment, 0 for authentication). Presentation Style takes CAMERA_PREVIEW or NO_CAMERA_PREVIEW. Options not set here use their SDK defaults. Console display name: "Additional Properties".
+* `pingOneTheme` (string): Select the theme to style the capture screen. Console display name: "PingOne Theme".
+* `pingOneThemeId` (string): The ID of the specific theme to use. Console display name: "Theme ID".
+* `region` (string): The environment type and region for your Recognize tenant. Console display name: "Region".
+* `scenario` (string): Defines the source from which the image captured, allowing IDV Bridge to adapt accordingly. Console display name: "Scenario".
+* `sectionLabelMobileNativeSettings` (string): Console display name: "Mobile Native Settings".
+* `useCustomBranding` (string): Enable to customize the HTML, CSS, and JavaScript for the capture screen. Console display name: "Use Custom Branding".
+
+
+Example:
+```terraform
+resource "pingone_davinci_connector_instance" "pingOneRecognizeConnector" {
+  environment_id = var.pingone_environment_id
+
+  connector = {
+    id = "pingOneRecognizeConnector"
+  }
+  name = "My awesome pingOneRecognizeConnector"
+  property {
+    name  = "apiKey"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_api_key
+  }
+  property {
+    name  = "authenticationCustomTheme"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_authentication_custom_theme
+  }
+  property {
+    name  = "button"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_button
+  }
+  property {
+    name  = "customerName"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_customer_name
+  }
+  property {
+    name  = "enableMobileSdk"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_enable_mobile_sdk
+  }
+  property {
+    name  = "enrollmentCustomTheme"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_enrollment_custom_theme
+  }
+  property {
+    name  = "htmlConfigAuthenticationForm"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_html_config_authentication_form
+  }
+  property {
+    name  = "htmlConfigEnrollmentForm"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_html_config_enrollment_form
+  }
+  property {
+    name  = "image"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_image
+  }
+  property {
+    name  = "livenessConfiguration"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_liveness_configuration
+  }
+  property {
+    name  = "livenessEnvironmentAware"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_liveness_environment_aware
+  }
+  property {
+    name  = "mobileApiKey"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_mobile_api_key
+  }
+  property {
+    name  = "mobileSDKOptions"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_mobile_sdkoptions
+  }
+  property {
+    name  = "pingOneTheme"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_ping_one_theme
+  }
+  property {
+    name  = "pingOneThemeId"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_ping_one_theme_id
+  }
+  property {
+    name  = "region"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_region
+  }
+  property {
+    name  = "scenario"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_scenario
+  }
+  property {
+    name  = "sectionLabelMobileNativeSettings"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_section_label_mobile_native_settings
+  }
+  property {
+    name  = "useCustomBranding"
+    type  = "string"
+    value = var.pingonerecognizeconnector_property_use_custom_branding
+  }
+}
+```
+
+
 ## PingOne Scope Consent
 
 Connector ID (`connector.id` in the resource): `pingOneScopeConsentConnector`
@@ -72070,37 +72230,39 @@ Connector ID (`connector.id` in the resource): `pingOneVerifyConnector`
 
 Properties (used under the `properties` block in the resource as a key in the JSON object):
 
+* `applicationReturnToUrl` (string): The URL to return the user to after inline verification. This is only needed when flows are initiated via the widget. Console display name: "Application Return URL".
 * `aspectHeight` (number): Height of the aspect ratio. Console display name: "Aspect Height".
 * `aspectWidth` (number): Width of the aspect ratio. Console display name: "Aspect Width".
 * `attempt` (string): Limit the number verified attempts. Valid values (ALL, LATEST, 1, 2, 3, 4). Console display name: "attempt".
 * `biographic` (string): Use this section to add biographic fields. Console display name: "Biographic Fields".
 * `challenge` (string): Optional challenge. If not provided, a random challenge will be generated. Console display name: "Challenge".
 * `challengeId` (string): Required challenge. To be added to the output for polling in subsequent step. Console display name: "Challenge".
-* `clientId` (string): The Client ID of your PingOne Worker application. Console display name: "Client ID".
-* `clientSecret` (string): The Client Secret of your PingOne Worker application. Console display name: "Client Secret".
+* `clientId` (string): Optional. The Client ID of your PingOne Worker application. Leave all PingOne Environment fields empty to use the connector home environment; configure Client ID, Client Secret, and Environment ID together to verify users in a different environment. Partially configuring them is not allowed. Console display name: "Client ID".
+* `clientSecret` (string): Optional. The Client Secret of your PingOne Worker application. Leave all PingOne Environment fields empty to use the connector home environment; configure Client ID, Client Secret, and Environment ID together to verify users in a different environment. Partially configuring them is not allowed. Console display name: "Client Secret".
 * `colorPicker` (string): Select color. Console display name: "colorPicker".
 * `deviceOsType` (string): The OS type of the device to receive SMS messages during verification. Console display name: "Device OS Type".
 * `documentId` (string): ID of the data collected from user. Console display name: "Document ID".
 * `documentTypeName` (string): Type of the data collected. The document types accepted are determined by the transaction's policy requirements. Console display name: "Document Type".
 * `documentTypes` (string): Types of the data collected. The document types accepted are determined by the transaction's policy requirements. Console display name: "Document Types".
 * `documentValue` (string): Base64 encoded jpeg or textual data collected from user. Console display name: "Document Value".
-* `envId` (string): Your PingOne Environment ID. Console display name: "Environment ID".
+* `envId` (string): Optional. Your PingOne Environment ID. Leave all PingOne Environment fields empty to use the connector home environment; configure Client ID, Client Secret, and Environment ID together to verify users in a different environment. Partially configuring them is not allowed. Console display name: "Environment ID".
 * `isLastClientStep` (string): If isLastClientStep is false, the continueLink will be generated and added to the output, otherwise the link will not be added. Console display name: "Is Last Client Step".
 * `limit` (number): Number of transactions to return. Console display name: "limit".
 * `metadataType` (string): Type of the metadata. Select ALL to get all metadata. Console display name: "Metadata Type".
 * `notifyEmail` (string): The email address to receive email notifications during verification. Console display name: "Notification Email Address".
 * `notifyPhone` (string): The phone number to receive SMS notifications during verification. Console display name: "Notification Phone Number".
 * `probeBiographic` (string): Use this section to add probe biographic fields. Console display name: "Probe Biographic Fields".
-* `redirectAuto` (string): Automatically redirect to the specified URL after document collection. Requires a configured Redirect URL. Cannot be set together with Redirect Message. Console display name: "Redirect Auto".
-* `redirectMessage` (string): Displayed after document collection and before redirecting to the specified URL. Requires a configured Redirect URL. Limited to 256 characters. Console display name: "Redirect Message".
-* `redirectUrl` (string): The Redirect URL where the user is returned to after document collection. Only secure (https://) URLs are allowed. Console display name: "Redirect URL".
+* `redirectAuto` (string): Automatically redirect to the specified URL after document collection. Requires a configured Redirect URL. Cannot be set together with Redirect Message. When Verification Mode is Inline, the redirect target is the web verification callback URL. Console display name: "Redirect Auto".
+* `redirectMessage` (string): Displayed after document collection and before redirecting to the specified URL. Requires a configured Redirect URL. Limited to 256 characters. When Verification Mode is Inline, the redirect target is the web verification callback URL. Console display name: "Redirect Message".
+* `redirectUrl` (string): The Redirect URL where the user is returned to after document collection. Only secure (https://) URLs are allowed. When Verification Mode is Inline, the connector replaces this URL with its web verification callback URL; use Application Return URL instead. Console display name: "Redirect URL".
 * `referenceImage` (string): Base64 encoded reference image for facial-comparison-only verify policy. Console display name: "Reference Image".
-* `region` (string): The region your PingOne environment is in. Console display name: "Region".
+* `region` (string): Optional. The region your PingOne environment is in. Defaults to North America (NA). This field can be set on its own; only Client ID, Client Secret, and Environment ID must be configured together to verify users in a different environment. Console display name: "Region".
 * `selfieId` (string): ID of the selfie. Console display name: "Selfie ID".
 * `showPoweredBy` (string): Console display name: "".
 * `skipButtonPress` (string): Console display name: "".
 * `transactionId` (string): ID of the transaction. Console display name: "Transaction ID".
 * `userId` (string): ID of the user. Console display name: "User ID".
+* `verificationMode` (string): Whether to display a QR code for the user to scan and complete verification on their mobile device (QR Code), or run verification directly in the current session and redirect the user back to the Application Return URL when finished (Inline). Console display name: "Verification Mode".
 * `verifiedType` (string): Selected Verified data type(s). Console display name: "Verified Type(s)".
 * `verifyEmail` (string): The email address(es) to be verified for email-verification-required policy. Console display name: "Verification Email Address".
 * `verifyPhone` (string): The phone number(s) to be verified for phone-verification-required policy. Console display name: "Verification Phone Number".
@@ -72122,6 +72284,11 @@ resource "pingone_davinci_connector_instance" "pingOneVerifyConnector" {
     id = "pingOneVerifyConnector"
   }
   name = "My awesome pingOneVerifyConnector"
+  property {
+    name  = "applicationReturnToUrl"
+    type  = "string"
+    value = var.pingoneverifyconnector_property_application_return_to_url
+  }
   property {
     name  = "aspectHeight"
     type  = "number"
@@ -72276,6 +72443,11 @@ resource "pingone_davinci_connector_instance" "pingOneVerifyConnector" {
     name  = "userId"
     type  = "string"
     value = var.pingoneverifyconnector_property_user_id
+  }
+  property {
+    name  = "verificationMode"
+    type  = "string"
+    value = var.pingoneverifyconnector_property_verification_mode
   }
   property {
     name  = "verifiedType"
