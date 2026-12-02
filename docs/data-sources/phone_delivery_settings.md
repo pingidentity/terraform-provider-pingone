@@ -43,7 +43,8 @@ data "pingone_phone_delivery_settings" "example_by_name" {
 - `provider_custom` (Attributes) A single nested attribute with attributes that describe custom phone delivery settings. (see [below for nested schema](#nestedatt--provider_custom))
 - `provider_custom_syniverse` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom syniverse account. (see [below for nested schema](#nestedatt--provider_custom_syniverse))
 - `provider_custom_twilio` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account. (see [below for nested schema](#nestedatt--provider_custom_twilio))
-- `provider_type` (String) A string that specifies the type of the phone delivery service.  Options are `CUSTOM_PROVIDER`, `CUSTOM_SYNIVERSE`, `CUSTOM_TWILIO`.
+- `provider_custom_twilio_verify` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account using the Twilio Verify service. (see [below for nested schema](#nestedatt--provider_custom_twilio_verify))
+- `provider_type` (String) A string that specifies the type of the phone delivery service.  Options are `CUSTOM_PROVIDER`, `CUSTOM_SYNIVERSE`, `CUSTOM_TWILIO`, `CUSTOM_TWILIO_VERIFY`.
 - `updated_at` (String) A string that specifies the time the resource was last updated.
 
 <a id="nestedatt--provider_custom"></a>
@@ -171,3 +172,14 @@ Read-Only:
 - `selected` (Boolean) A boolean that specifies whether the number is currently selected for phone delivery.
 - `supported_countries` (Set of String) Specifies the `number`'s supported countries for notification recipients, depending on the phone number type.  If an SMS template has an alphanumeric `sender` ID and also has short code, the `sender` ID will be used for destination countries that support both alphanumeric senders and short codes. For Unites States and Canada that don't support alphanumeric sender IDs, a short code will be used if both an alphanumeric sender and a short code are specified.
 - `type` (String) A string that specifies the type of phone number.  Options are `PHONE_NUMBER`, `SHORT_CODE`, `TOLL_FREE`.
+
+
+
+<a id="nestedatt--provider_custom_twilio_verify"></a>
+### Nested Schema for `provider_custom_twilio_verify`
+
+Read-Only:
+
+- `auth_token` (String, Sensitive) The secret key of the Twilio account.
+- `sid` (String) The public ID of the Twilio account.
+- `verify_service_id` (String) The Twilio Verify service ID.

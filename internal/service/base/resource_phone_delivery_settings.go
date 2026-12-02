@@ -42,14 +42,15 @@ import (
 type PhoneDeliverySettingsResource serviceClientType
 
 type PhoneDeliverySettingsResourceModel struct {
-	Id                      pingonetypes.ResourceIDValue `tfsdk:"id"`
-	EnvironmentId           pingonetypes.ResourceIDValue `tfsdk:"environment_id"`
-	ProviderType            types.String                 `tfsdk:"provider_type"`
-	ProviderCustom          types.Object                 `tfsdk:"provider_custom"`
-	ProviderCustomTwilio    types.Object                 `tfsdk:"provider_custom_twilio"`
-	ProviderCustomSyniverse types.Object                 `tfsdk:"provider_custom_syniverse"`
-	CreatedAt               timetypes.RFC3339            `tfsdk:"created_at"`
-	UpdatedAt               timetypes.RFC3339            `tfsdk:"updated_at"`
+	Id                         pingonetypes.ResourceIDValue `tfsdk:"id"`
+	EnvironmentId              pingonetypes.ResourceIDValue `tfsdk:"environment_id"`
+	ProviderType               types.String                 `tfsdk:"provider_type"`
+	ProviderCustom             types.Object                 `tfsdk:"provider_custom"`
+	ProviderCustomTwilio       types.Object                 `tfsdk:"provider_custom_twilio"`
+	ProviderCustomSyniverse    types.Object                 `tfsdk:"provider_custom_syniverse"`
+	ProviderCustomTwilioVerify types.Object                 `tfsdk:"provider_custom_twilio_verify"`
+	CreatedAt                  timetypes.RFC3339            `tfsdk:"created_at"`
+	UpdatedAt                  timetypes.RFC3339            `tfsdk:"updated_at"`
 }
 
 type PhoneDeliverySettingsProviderCustomResourceModel struct {
@@ -113,6 +114,12 @@ type PhoneDeliverySettingsProviderCustomSyniverseResourceModel struct {
 	AuthToken       types.String `tfsdk:"auth_token"`
 	SelectedNumbers types.Set    `tfsdk:"selected_numbers"`
 	ServiceNumbers  types.Set    `tfsdk:"service_numbers"`
+}
+
+type PhoneDeliverySettingsProviderCustomTwilioVerifyResourceModel struct {
+	AuthToken       types.String `tfsdk:"auth_token"`
+	Sid             types.String `tfsdk:"sid"`
+	VerifyServiceId types.String `tfsdk:"verify_service_id"`
 }
 
 var (
@@ -186,6 +193,12 @@ var (
 		}},
 	}
 
+	twilioVerifyTFObjectTypes = map[string]attr.Type{
+		"auth_token":        types.StringType,
+		"sid":               types.StringType,
+		"verify_service_id": types.StringType,
+	}
+
 	customSelectedNumbersTFObjectTypes = map[string]attr.Type{
 		"number":              types.StringType,
 		"selected":            types.BoolType,
@@ -226,8 +239,9 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 		"A single nested attribute with attributes that describe custom phone delivery settings.",
 	).ExactlyOneOf([]string{
 		"provider_custom",
-		"provider_custom_twilio",
 		"provider_custom_syniverse",
+		"provider_custom_twilio",
+		"provider_custom_twilio_verify",
 	}).RequiresReplaceNestedAttributes()
 
 	providerCustomAuthenticationMethodDescription := framework.SchemaAttributeDescriptionFromMarkdown(
@@ -354,8 +368,9 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 		"A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account.",
 	).ExactlyOneOf([]string{
 		"provider_custom",
-		"provider_custom_twilio",
 		"provider_custom_syniverse",
+		"provider_custom_twilio",
+		"provider_custom_twilio_verify",
 	}).RequiresReplaceNestedAttributes()
 
 	providerCustomTwilioAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
@@ -373,10 +388,33 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 		"provider_custom",
 		"provider_custom_twilio",
 		"provider_custom_syniverse",
+		"provider_custom_twilio_verify",
 	}).RequiresReplaceNestedAttributes()
 
 	providerCustomSyniverseAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		"The secret key of the Syniverse account.",
+	).RequiresReplace()
+
+	// Twilio Verify provider
+	providerCustomTwilioVerifyDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account using the Twilio Verify service.",
+	).ExactlyOneOf([]string{
+		"provider_custom",
+		"provider_custom_syniverse",
+		"provider_custom_twilio",
+		"provider_custom_twilio_verify",
+	}).RequiresReplaceNestedAttributes()
+
+	providerCustomTwilioVerifyAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The secret key of the Twilio account.",
+	).RequiresReplace()
+
+	providerCustomTwilioVerifySidDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The public ID of the Twilio account.",
+	).RequiresReplace()
+
+	providerCustomTwilioVerifyServiceIdDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The Twilio Verify service ID.",
 	).RequiresReplace()
 
 	resp.Schema = schema.Schema{
@@ -850,8 +888,9 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 				Validators: []validator.Object{
 					objectvalidator.ExactlyOneOf(
 						path.MatchRelative().AtParent().AtName("provider_custom"),
-						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
 						path.MatchRelative().AtParent().AtName("provider_custom_syniverse"),
+						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
+						path.MatchRelative().AtParent().AtName("provider_custom_twilio_verify"),
 					),
 				},
 			},
@@ -1009,8 +1048,9 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 				Validators: []validator.Object{
 					objectvalidator.ExactlyOneOf(
 						path.MatchRelative().AtParent().AtName("provider_custom"),
-						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
 						path.MatchRelative().AtParent().AtName("provider_custom_syniverse"),
+						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
+						path.MatchRelative().AtParent().AtName("provider_custom_twilio_verify"),
 					),
 				},
 			},
@@ -1150,8 +1190,61 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 				Validators: []validator.Object{
 					objectvalidator.ExactlyOneOf(
 						path.MatchRelative().AtParent().AtName("provider_custom"),
+						path.MatchRelative().AtParent().AtName("provider_custom_syniverse"),
+						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
+						path.MatchRelative().AtParent().AtName("provider_custom_twilio_verify"),
+					),
+				},
+			},
+
+			"provider_custom_twilio_verify": schema.SingleNestedAttribute{
+				Description:         providerCustomTwilioVerifyDescription.Description,
+				MarkdownDescription: providerCustomTwilioVerifyDescription.MarkdownDescription,
+				Optional:            true,
+
+				Attributes: map[string]schema.Attribute{
+					"auth_token": schema.StringAttribute{
+						Description:         providerCustomTwilioVerifyAuthTokenDescription.Description,
+						MarkdownDescription: providerCustomTwilioVerifyAuthTokenDescription.MarkdownDescription,
+						Required:            true,
+						Sensitive:           true,
+
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplace(),
+						},
+					},
+
+					"sid": schema.StringAttribute{
+						Description:         providerCustomTwilioVerifySidDescription.Description,
+						MarkdownDescription: providerCustomTwilioVerifySidDescription.MarkdownDescription,
+						Required:            true,
+
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplace(),
+						},
+					},
+
+					"verify_service_id": schema.StringAttribute{
+						Description:         providerCustomTwilioVerifyServiceIdDescription.Description,
+						MarkdownDescription: providerCustomTwilioVerifyServiceIdDescription.MarkdownDescription,
+						Required:            true,
+
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplace(),
+						},
+					},
+				},
+
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifierinternal.RequiresReplaceIfExistenceChanges(),
+				},
+
+				Validators: []validator.Object{
+					objectvalidator.ExactlyOneOf(
+						path.MatchRelative().AtParent().AtName("provider_custom"),
 						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
 						path.MatchRelative().AtParent().AtName("provider_custom_syniverse"),
+						path.MatchRelative().AtParent().AtName("provider_custom_twilio_verify"),
 					),
 				},
 			},
@@ -1759,6 +1852,32 @@ func (p *PhoneDeliverySettingsResourceModel) expand(ctx context.Context, service
 		data.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse = providerData
 	}
 
+	if !p.ProviderCustomTwilioVerify.IsNull() && !p.ProviderCustomTwilioVerify.IsUnknown() {
+		var providerPlan PhoneDeliverySettingsProviderCustomTwilioVerifyResourceModel
+		diags.Append(p.ProviderCustomTwilioVerify.As(ctx, &providerPlan, basetypes.ObjectAsOptions{
+			UnhandledNullAsEmpty:    false,
+			UnhandledUnknownAsEmpty: false,
+		})...)
+		if diags.HasError() {
+			return nil, diags
+		}
+
+		providerData := management.NewNotificationsSettingsPhoneDeliverySettingsTwilioSyniverse(
+			management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_TWILIO_VERIFY,
+			providerPlan.Sid.ValueString(),
+			providerPlan.AuthToken.ValueString(),
+		)
+
+		providerData.SetVerifyServiceId(providerPlan.VerifyServiceId.ValueString())
+
+		// Set the ID if it exists (for updates)
+		if !p.Id.IsNull() && !p.Id.IsUnknown() {
+			providerData.SetId(p.Id.ValueString())
+		}
+
+		data.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse = providerData
+	}
+
 	return &data, diags
 }
 
@@ -1929,6 +2048,22 @@ func (p *PhoneDeliverySettingsResourceModel) toState(ctx context.Context, apiObj
 		diags.Append(d...)
 	} else {
 		p.ProviderCustomSyniverse = types.ObjectNull(syniverseTFObjectTypes)
+	}
+
+	if p.ProviderType.Equal(types.StringValue(string(management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_TWILIO_VERIFY))) {
+		var providerPlan *PhoneDeliverySettingsProviderCustomTwilioVerifyResourceModel
+		diags.Append(p.ProviderCustomTwilioVerify.As(ctx, &providerPlan, basetypes.ObjectAsOptions{
+			UnhandledNullAsEmpty:    false,
+			UnhandledUnknownAsEmpty: false,
+		})...)
+		if diags.HasError() {
+			return diags
+		}
+
+		p.ProviderCustomTwilioVerify, d = toStatePhoneDeliverySettingsProviderCustomTwilioVerify(ctx, providerPlan, apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse)
+		diags.Append(d...)
+	} else {
+		p.ProviderCustomTwilioVerify = types.ObjectNull(twilioVerifyTFObjectTypes)
 	}
 
 	return diags
@@ -2157,6 +2292,29 @@ func toStatePhoneDeliverySettingsProviderCustomSyniverse(ctx context.Context, pl
 	diags.Append(d...)
 
 	objValue, d := types.ObjectValue(syniverseTFObjectTypes, objMap)
+	diags.Append(d...)
+
+	return objValue, diags
+}
+
+func toStatePhoneDeliverySettingsProviderCustomTwilioVerify(ctx context.Context, planData *PhoneDeliverySettingsProviderCustomTwilioVerifyResourceModel, apiObject *management.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if apiObject == nil || apiObject.GetId() == "" {
+		return types.ObjectNull(twilioVerifyTFObjectTypes), diags
+	}
+
+	objMap := map[string]attr.Value{
+		"auth_token":        types.StringNull(),
+		"sid":               framework.StringOkToTF(apiObject.GetSidOk()),
+		"verify_service_id": framework.StringOkToTF(apiObject.GetVerifyServiceIdOk()),
+	}
+
+	if planData != nil {
+		objMap["auth_token"] = planData.AuthToken
+	}
+
+	objValue, d := types.ObjectValue(twilioVerifyTFObjectTypes, objMap)
 	diags.Append(d...)
 
 	return objValue, diags
