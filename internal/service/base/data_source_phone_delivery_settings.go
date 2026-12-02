@@ -27,16 +27,17 @@ import (
 type PhoneDeliverySettingsDataSource serviceClientType
 
 type PhoneDeliverySettingsDataSourceModel struct {
-	Id                      pingonetypes.ResourceIDValue `tfsdk:"id"`
-	EnvironmentId           pingonetypes.ResourceIDValue `tfsdk:"environment_id"`
-	PhoneDeliverySettingsId pingonetypes.ResourceIDValue `tfsdk:"phone_delivery_settings_id"`
-	Name                    types.String                 `tfsdk:"name"`
-	ProviderType            types.String                 `tfsdk:"provider_type"`
-	ProviderCustom          types.Object                 `tfsdk:"provider_custom"`
-	ProviderCustomTwilio    types.Object                 `tfsdk:"provider_custom_twilio"`
-	ProviderCustomSyniverse types.Object                 `tfsdk:"provider_custom_syniverse"`
-	CreatedAt               timetypes.RFC3339            `tfsdk:"created_at"`
-	UpdatedAt               timetypes.RFC3339            `tfsdk:"updated_at"`
+	Id                         pingonetypes.ResourceIDValue `tfsdk:"id"`
+	EnvironmentId              pingonetypes.ResourceIDValue `tfsdk:"environment_id"`
+	PhoneDeliverySettingsId    pingonetypes.ResourceIDValue `tfsdk:"phone_delivery_settings_id"`
+	Name                       types.String                 `tfsdk:"name"`
+	ProviderType               types.String                 `tfsdk:"provider_type"`
+	ProviderCustom             types.Object                 `tfsdk:"provider_custom"`
+	ProviderCustomSyniverse    types.Object                 `tfsdk:"provider_custom_syniverse"`
+	ProviderCustomTwilio       types.Object                 `tfsdk:"provider_custom_twilio"`
+	ProviderCustomTwilioVerify types.Object                 `tfsdk:"provider_custom_twilio_verify"`
+	CreatedAt                  timetypes.RFC3339            `tfsdk:"created_at"`
+	UpdatedAt                  timetypes.RFC3339            `tfsdk:"updated_at"`
 }
 
 // Framework interfaces
@@ -207,6 +208,23 @@ func (r *PhoneDeliverySettingsDataSource) Schema(ctx context.Context, req dataso
 
 	providerCustomSyniverseAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		"The secret key of the Syniverse account.",
+	)
+
+	// Twilio Verify provider
+	providerCustomTwilioVerifyDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account using the Twilio Verify service.",
+	)
+
+	providerCustomTwilioVerifyAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The secret key of the Twilio account.",
+	)
+
+	providerCustomTwilioVerifySidDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The public ID of the Twilio account.",
+	)
+
+	providerCustomTwilioVerifyServiceIdDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The Twilio Verify service ID.",
 	)
 
 	resp.Schema = schema.Schema{
@@ -656,6 +674,33 @@ func (r *PhoneDeliverySettingsDataSource) Schema(ctx context.Context, req dataso
 				},
 			},
 
+			"provider_custom_twilio_verify": schema.SingleNestedAttribute{
+				Description:         providerCustomTwilioVerifyDescription.Description,
+				MarkdownDescription: providerCustomTwilioVerifyDescription.MarkdownDescription,
+				Computed:            true,
+
+				Attributes: map[string]schema.Attribute{
+					"auth_token": schema.StringAttribute{
+						Description:         providerCustomTwilioVerifyAuthTokenDescription.Description,
+						MarkdownDescription: providerCustomTwilioVerifyAuthTokenDescription.MarkdownDescription,
+						Computed:            true,
+						Sensitive:           true,
+					},
+
+					"sid": schema.StringAttribute{
+						Description:         providerCustomTwilioVerifySidDescription.Description,
+						MarkdownDescription: providerCustomTwilioVerifySidDescription.MarkdownDescription,
+						Computed:            true,
+					},
+
+					"verify_service_id": schema.StringAttribute{
+						Description:         providerCustomTwilioVerifyServiceIdDescription.Description,
+						MarkdownDescription: providerCustomTwilioVerifyServiceIdDescription.MarkdownDescription,
+						Computed:            true,
+					},
+				},
+			},
+
 			"created_at": schema.StringAttribute{
 				Description: "A string that specifies the time the resource was created.",
 				Computed:    true,
@@ -871,6 +916,13 @@ func (p *PhoneDeliverySettingsDataSourceModel) toState(ctx context.Context, apiO
 		diags.Append(d...)
 	} else {
 		p.ProviderCustomSyniverse = types.ObjectNull(syniverseTFObjectTypes)
+	}
+
+	if p.ProviderType.Equal(types.StringValue(string(management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_TWILIO_VERIFY))) {
+		p.ProviderCustomTwilioVerify, d = toStatePhoneDeliverySettingsProviderCustomTwilioVerify(ctx, nil, apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse)
+		diags.Append(d...)
+	} else {
+		p.ProviderCustomTwilioVerify = types.ObjectNull(twilioVerifyTFObjectTypes)
 	}
 
 	return diags

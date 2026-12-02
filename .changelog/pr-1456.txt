@@ -1,0 +1,3 @@
+```release-note:enhancement
+`resource/pingone_phone_delivery_settings` + `data-source/pingone_phone_delivery_settings`: Added a `provider_custom_twilio_verify` configuration block to support Twilio Verify phone delivery providers, including a required `verify_service_id` attribute.
+```

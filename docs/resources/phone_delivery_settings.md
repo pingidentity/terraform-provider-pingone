@@ -29,6 +29,20 @@ resource "pingone_phone_delivery_settings" "my_awesome_custom_twilio_provider" {
 }
 ```
 
+## Example Usage - Custom Twilio Verify
+
+```terraform
+resource "pingone_phone_delivery_settings" "my_awesome_custom_twilio_verify_provider" {
+  environment_id = pingone_environment.my_environment.id
+
+  provider_custom_twilio_verify = {
+    auth_token        = var.twilio_auth_token
+    sid               = var.twilio_sid
+    verify_service_id = var.twilio_verify_service_id
+  }
+}
+```
+
 ## Example Usage - Custom Syniverse
 
 ```terraform
@@ -166,15 +180,16 @@ resource "pingone_phone_delivery_settings" "my_awesome_custom_provider_custom_he
 
 ### Optional
 
-- `provider_custom` (Attributes) A single nested attribute with attributes that describe custom phone delivery settings.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom))
-- `provider_custom_syniverse` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom syniverse account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_syniverse))
-- `provider_custom_twilio` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio))
+- `provider_custom` (Attributes) A single nested attribute with attributes that describe custom phone delivery settings.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom))
+- `provider_custom_syniverse` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom syniverse account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_syniverse))
+- `provider_custom_twilio` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio))
+- `provider_custom_twilio_verify` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account using the Twilio Verify service.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio_verify))
 
 ### Read-Only
 
 - `created_at` (String) A string that specifies the time the resource was created.
 - `id` (String) The ID of this resource.
-- `provider_type` (String) A string that specifies the type of the phone delivery service.  Options are `CUSTOM_PROVIDER`, `CUSTOM_SYNIVERSE`, `CUSTOM_TWILIO`.
+- `provider_type` (String) A string that specifies the type of the phone delivery service.  Options are `CUSTOM_PROVIDER`, `CUSTOM_SYNIVERSE`, `CUSTOM_TWILIO`, `CUSTOM_TWILIO_VERIFY`.
 - `updated_at` (String) A string that specifies the time the resource was last updated.
 
 <a id="nestedatt--provider_custom"></a>
@@ -378,6 +393,17 @@ Read-Only:
     For other custom provider types, if this attribute is null (empty is not supported), the specified toll-free `number` can only be used to dispatch notifications to United States recipient numbers.
     - `PHONE_NUMBER`: this attribute cannot be specified.
 - `type` (String) A string that specifies the type of phone number.  Options are `PHONE_NUMBER`, `SHORT_CODE`, `TOLL_FREE`.
+
+
+
+<a id="nestedatt--provider_custom_twilio_verify"></a>
+### Nested Schema for `provider_custom_twilio_verify`
+
+Required:
+
+- `auth_token` (String, Sensitive) The secret key of the Twilio account.  This field is immutable and will trigger a replace plan if changed.
+- `sid` (String) The public ID of the Twilio account.  This field is immutable and will trigger a replace plan if changed.
+- `verify_service_id` (String) The Twilio Verify service ID.  This field is immutable and will trigger a replace plan if changed.
 
 ## Import
 
