@@ -86,7 +86,7 @@ func (r *logoutSettingsResource) Schema(ctx context.Context, req resource.Schema
 				MarkdownDescription: "Enables or disables cross protocol single logout (SLO). Defaults to `false`. If enabled, and PingOne receives one of the following supported protocol logout requests - an OpenID Connect (OIDC) relying party (RP)-initiated logout at `/as/signoff`, a WS-Federation wa=wsignout1.0 request at `/wsf/prp/{appId}`, a SAML 2.0 SLO request from a SAML application at `/saml20/idp/slo`, a SAML 2.0 SLO request from a SAML IdP at `/saml20/sp/slo`, or an HTTP GET request at `/saml20/startslo` - PingOne sends the following logout requests to applications and IdPs associated with the same session - OIDC front-channel logout requests to OIDC-based applications, WS-Federation wa=wsignoutcleanup1.0 cleanup requests to WS-FED applications, SAML 2.0 SLO to and from SAML applications, and SAML 2.0 SLO to and from SAML IdPs. PingOne sends asynchronous OIDC and WS-Federation logout messages first, followed by SAML 2.0 logout messages.",
 			},
 			"environment_id": framework.Attr_LinkID(
-				framework.SchemaAttributeDescriptionFromMarkdown("The ID of the environment to create and manage the settings in. Must be a valid PingOne resource ID. This field is immutable and will trigger a replace plan if changed."),
+				framework.SchemaAttributeDescriptionFromMarkdown("The ID of the environment to create and manage the settings in."),
 			),
 			"id": framework.Attr_ID(),
 			"post_logout_redirect_uris": schema.SetAttribute{

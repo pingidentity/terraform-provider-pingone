@@ -124,6 +124,13 @@ func TestAccLogoutSettings_MinimalMaximal(t *testing.T) {
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 			},
+			// Test bad import parameters after the valid configuration and import checks
+			{
+				ResourceName:  resourceFullName,
+				ImportStateId: "badformat",
+				ImportState:   true,
+				ExpectError:   regexp.MustCompile(`Unexpected Import Identifier`),
+			},
 		},
 	})
 }
@@ -150,36 +157,6 @@ func TestAccLogoutSettings_NewEnv(t *testing.T) {
 			{
 				Config: logoutSettings_NewEnvHCL(environmentName, licenseID, resourceName),
 				Check:  logoutSettings_CheckComputedValuesMinimal(resourceName),
-			},
-		},
-	})
-}
-
-func TestAccLogoutSettings_BadParameters(t *testing.T) {
-	t.Parallel()
-
-	resourceName := acctest.ResourceNameGen()
-	resourceFullName := fmt.Sprintf("pingone_logout_settings.%s", resourceName)
-
-	resource.Test(t, resource.TestCase{
-		PreCheck: func() {
-			acctest.PreCheckNoTestAccFlaky(t)
-			acctest.PreCheckClient(t)
-			acctest.PreCheckNoBeta(t)
-		},
-		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
-		ErrorCheck:               acctest.ErrorCheck(t),
-		Steps: []resource.TestStep{
-			// Configure
-			{
-				Config: logoutSettings_MinimalHCL(resourceName),
-			},
-			// Errors
-			{
-				ResourceName:  resourceFullName,
-				ImportStateId: "badformat",
-				ImportState:   true,
-				ExpectError:   regexp.MustCompile(`Unexpected Import Identifier`),
 			},
 		},
 	})
