@@ -415,7 +415,7 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 
 	providerCustomTwilioVerifyServiceIdDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		"The Twilio Verify service ID.",
-	).RequiresReplace()
+	)
 
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
@@ -1228,10 +1228,6 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 						Description:         providerCustomTwilioVerifyServiceIdDescription.Description,
 						MarkdownDescription: providerCustomTwilioVerifyServiceIdDescription.MarkdownDescription,
 						Required:            true,
-
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.RequiresReplace(),
-						},
 					},
 				},
 
