@@ -180,10 +180,10 @@ resource "pingone_phone_delivery_settings" "my_awesome_custom_provider_custom_he
 
 ### Optional
 
-- `provider_custom` (Attributes) A single nested attribute with attributes that describe custom phone delivery settings.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom))
+- `provider_custom` (Attributes) A single nested attribute with attributes that describe custom phone delivery settings.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom))
 - `provider_custom_syniverse` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom syniverse account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_syniverse))
-- `provider_custom_twilio` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio))
-- `provider_custom_twilio_verify` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account using the Twilio Verify service.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio_verify))
+- `provider_custom_twilio` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio))
+- `provider_custom_twilio_verify` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account using the Twilio Verify service.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio_verify))
 
 ### Read-Only
 
@@ -403,7 +403,7 @@ Required:
 
 - `auth_token` (String, Sensitive) The secret key of the Twilio account.  This field is immutable and will trigger a replace plan if changed.
 - `sid` (String) The public ID of the Twilio account.  This field is immutable and will trigger a replace plan if changed.
-- `verify_service_id` (String) The Twilio Verify service ID.  This field is immutable and will trigger a replace plan if changed.
+- `verify_service_id` (String) The Twilio Verify service ID.
 
 ## Import
 
