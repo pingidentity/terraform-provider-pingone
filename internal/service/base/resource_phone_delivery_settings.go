@@ -2473,7 +2473,7 @@ func (p *PhoneDeliverySettingsResourceModel) toState(ctx context.Context, apiObj
 			return diags
 		}
 
-		p.ProviderCustomSyniverseChannels, d = toStatePhoneDeliverySettingsProviderCustomSyniverseChannels(ctx, providerPlan, apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels)
+		p.ProviderCustomSyniverseChannels, d = toStatePhoneDeliverySettingsProviderCustomSyniverseChannels(providerPlan, apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels)
 		diags.Append(d...)
 	} else {
 		p.ProviderCustomSyniverseChannels = types.ObjectNull(syniverseChannelsTFObjectTypes)
@@ -2710,7 +2710,7 @@ func toStatePhoneDeliverySettingsProviderCustomSyniverse(ctx context.Context, pl
 	return objValue, diags
 }
 
-func toStatePhoneDeliverySettingsProviderCustomSyniverseChannels(ctx context.Context, planData *PhoneDeliverySettingsProviderCustomSyniverseChannelsResourceModel, apiObject *management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels) (basetypes.ObjectValue, diag.Diagnostics) {
+func toStatePhoneDeliverySettingsProviderCustomSyniverseChannels(planData *PhoneDeliverySettingsProviderCustomSyniverseChannelsResourceModel, apiObject *management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels) (basetypes.ObjectValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if apiObject == nil || apiObject.GetId() == "" {

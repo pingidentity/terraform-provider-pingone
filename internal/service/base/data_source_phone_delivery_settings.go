@@ -1037,7 +1037,7 @@ func (p *PhoneDeliverySettingsDataSourceModel) toState(ctx context.Context, apiO
 	}
 
 	if p.ProviderType.Equal(types.StringValue(string(management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_SYNIVERSE_CHANNELS))) {
-		p.ProviderCustomSyniverseChannels, d = toStatePhoneDeliverySettingsProviderCustomSyniverseChannels(ctx, nil, apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels)
+		p.ProviderCustomSyniverseChannels, d = toStatePhoneDeliverySettingsProviderCustomSyniverseChannels(nil, apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels)
 		diags.Append(d...)
 	} else {
 		p.ProviderCustomSyniverseChannels = types.ObjectNull(syniverseChannelsTFObjectTypes)
