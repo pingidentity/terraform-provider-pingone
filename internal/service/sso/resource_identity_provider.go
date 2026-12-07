@@ -31,6 +31,7 @@ import (
 	stringvalidatorinternal "github.com/pingidentity/terraform-provider-pingone/internal/framework/stringvalidator"
 	"github.com/pingidentity/terraform-provider-pingone/internal/sdk"
 	"github.com/pingidentity/terraform-provider-pingone/internal/service"
+	"github.com/pingidentity/terraform-provider-pingone/internal/service/sso/helpers/beta"
 	"github.com/pingidentity/terraform-provider-pingone/internal/utils"
 	"github.com/pingidentity/terraform-provider-pingone/internal/verify"
 )
@@ -108,6 +109,7 @@ type identityProviderMicrosoftResourceModelV1 struct {
 type identityProviderGithubResourceModelV1 identityProviderClientIdClientSecretResourceModelV1
 
 type identityProviderOIDCResourceModelV1 struct {
+	beta.ExternalIdpAccountLinkingAttributeResourceModel
 	AuthorizationEndpoint   types.String `tfsdk:"authorization_endpoint"`
 	ClientId                types.String `tfsdk:"client_id"`
 	ClientSecret            types.String `tfsdk:"client_secret"`
@@ -122,6 +124,7 @@ type identityProviderOIDCResourceModelV1 struct {
 }
 
 type identityProviderSAMLResourceModelV1 struct {
+	beta.ExternalIdpAccountLinkingAttributeResourceModel
 	AuthenticationRequestSigned types.Bool   `tfsdk:"authentication_request_signed"`
 	IdpEntityId                 types.String `tfsdk:"idp_entity_id"`
 	SpEntityId                  types.String `tfsdk:"sp_entity_id"`
@@ -182,33 +185,39 @@ var (
 		"tenant_id":     types.StringType,
 	}
 
-	identityProviderOIDCTFObjectTypes = map[string]attr.Type{
-		"authorization_endpoint":     types.StringType,
-		"client_id":                  types.StringType,
-		"client_secret":              types.StringType,
-		"discovery_endpoint":         types.StringType,
-		"issuer":                     types.StringType,
-		"pkce_method":                types.StringType,
-		"jwks_endpoint":              types.StringType,
-		"scopes":                     types.SetType{ElemType: types.StringType},
-		"token_endpoint":             types.StringType,
-		"token_endpoint_auth_method": types.StringType,
-		"userinfo_endpoint":          types.StringType,
-	}
+	identityProviderOIDCTFObjectTypes = utils.MergeAttributeTypeMapsRtn(
+		beta.ExternalIdpAccountLinkingAttributeTFObjectTypes,
+		map[string]attr.Type{
+			"authorization_endpoint":     types.StringType,
+			"client_id":                  types.StringType,
+			"client_secret":              types.StringType,
+			"discovery_endpoint":         types.StringType,
+			"issuer":                     types.StringType,
+			"pkce_method":                types.StringType,
+			"jwks_endpoint":              types.StringType,
+			"scopes":                     types.SetType{ElemType: types.StringType},
+			"token_endpoint":             types.StringType,
+			"token_endpoint_auth_method": types.StringType,
+			"userinfo_endpoint":          types.StringType,
+		},
+	)
 
-	identityProviderSAMLTFObjectTypes = map[string]attr.Type{
-		"authentication_request_signed": types.BoolType,
-		"idp_entity_id":                 types.StringType,
-		"sp_entity_id":                  types.StringType,
-		"idp_verification":              types.ObjectType{AttrTypes: identityProviderSAMLIdPVerificationTFObjectTypes},
-		"sp_signing":                    types.ObjectType{AttrTypes: identityProviderSAMLSpSigningTFObjectTypes},
-		"sso_binding":                   types.StringType,
-		"sso_endpoint":                  types.StringType,
-		"slo_binding":                   types.StringType,
-		"slo_endpoint":                  types.StringType,
-		"slo_response_endpoint":         types.StringType,
-		"slo_window":                    types.Int32Type,
-	}
+	identityProviderSAMLTFObjectTypes = utils.MergeAttributeTypeMapsRtn(
+		beta.ExternalIdpAccountLinkingAttributeTFObjectTypes,
+		map[string]attr.Type{
+			"authentication_request_signed": types.BoolType,
+			"idp_entity_id":                 types.StringType,
+			"sp_entity_id":                  types.StringType,
+			"idp_verification":              types.ObjectType{AttrTypes: identityProviderSAMLIdPVerificationTFObjectTypes},
+			"sp_signing":                    types.ObjectType{AttrTypes: identityProviderSAMLSpSigningTFObjectTypes},
+			"sso_binding":                   types.StringType,
+			"sso_endpoint":                  types.StringType,
+			"slo_binding":                   types.StringType,
+			"slo_endpoint":                  types.StringType,
+			"slo_response_endpoint":         types.StringType,
+			"slo_window":                    types.Int32Type,
+		},
+	)
 
 	identityProviderSAMLIdPVerificationTFObjectTypes = map[string]attr.Type{
 		"certificates": types.SetType{ElemType: types.ObjectType{AttrTypes: identityProviderSAMLIdPVerificationCertificateTFObjectTypes}},
@@ -627,120 +636,123 @@ func (r *IdentityProviderResource) Schema(ctx context.Context, req resource.Sche
 			"openid_connect": identityProviderSchemaAttribute(
 				framework.SchemaAttributeDescriptionFromMarkdown("A single block that specifies options for connectivity to an OpenID Connect compliant identity provider."),
 
-				map[string]schema.Attribute{
-					"authorization_endpoint": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the the OIDC identity provider's authorization endpoint. This value must be a URL that uses https.").Description,
-						Required:    true,
+				utils.MergeResourceSchemaAttributeMapsRtn(
+					beta.OIDCResourceSchemaItems(),
+					map[string]schema.Attribute{
+						"authorization_endpoint": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the the OIDC identity provider's authorization endpoint. This value must be a URL that uses https.").Description,
+							Required:    true,
 
-						Validators: []validator.String{
-							stringvalidatorinternal.IsURLWithHTTPSValidator(),
+							Validators: []validator.String{
+								stringvalidatorinternal.IsURLWithHTTPSValidator(),
+							},
 						},
-					},
 
-					"client_id": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the application client ID from the OIDC identity provider.").Description,
-						Required:    true,
+						"client_id": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the application client ID from the OIDC identity provider.").Description,
+							Required:    true,
 
-						Validators: []validator.String{
-							stringvalidator.LengthAtLeast(attrMinLength),
-						},
-					},
-
-					"client_secret": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the application client secret from the OIDC identity provider.").Description,
-						Required:    true,
-						Sensitive:   true,
-
-						Validators: []validator.String{
-							stringvalidator.LengthAtLeast(attrMinLength),
-						},
-					},
-
-					"discovery_endpoint": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the OIDC identity provider's discovery endpoint. This value must be a URL that uses https.").Description,
-						Optional:    true,
-
-						Validators: []validator.String{
-							stringvalidatorinternal.IsURLWithHTTPSValidator(),
-						},
-					},
-
-					"issuer": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the issuer to which the authentication is sent for the OIDC identity provider. This value must be a URL that uses https.").Description,
-						Required:    true,
-
-						Validators: []validator.String{
-							stringvalidatorinternal.IsURLWithHTTPSValidator(),
-						},
-					},
-
-					"pkce_method": schema.StringAttribute{
-						Description:         oidcPkceMethodDescription.Description,
-						MarkdownDescription: oidcPkceMethodDescription.MarkdownDescription,
-						Optional:            true,
-						Computed:            true,
-
-						Default: stringdefault.StaticString(string(management.ENUMIDENTITYPROVIDERPKCEMETHOD_NONE)),
-
-						Validators: []validator.String{
-							stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderPKCEMethodEnumValues)...),
-						},
-					},
-
-					"jwks_endpoint": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the OIDC identity provider's jwks endpoint. This value must be a URL that uses https.").Description,
-						Required:    true,
-
-						Validators: []validator.String{
-							stringvalidatorinternal.IsURLWithHTTPSValidator(),
-						},
-					},
-
-					"scopes": schema.SetAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("An array that specifies the scopes to include in the authentication request to the OIDC identity provider.").Description,
-						Required:    true,
-
-						ElementType: types.StringType,
-
-						Validators: []validator.Set{
-							setvalidator.SizeAtLeast(attrMinLength),
-							setvalidator.ValueStringsAre(
+							Validators: []validator.String{
 								stringvalidator.LengthAtLeast(attrMinLength),
-							),
+							},
+						},
+
+						"client_secret": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the application client secret from the OIDC identity provider.").Description,
+							Required:    true,
+							Sensitive:   true,
+
+							Validators: []validator.String{
+								stringvalidator.LengthAtLeast(attrMinLength),
+							},
+						},
+
+						"discovery_endpoint": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the OIDC identity provider's discovery endpoint. This value must be a URL that uses https.").Description,
+							Optional:    true,
+
+							Validators: []validator.String{
+								stringvalidatorinternal.IsURLWithHTTPSValidator(),
+							},
+						},
+
+						"issuer": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the issuer to which the authentication is sent for the OIDC identity provider. This value must be a URL that uses https.").Description,
+							Required:    true,
+
+							Validators: []validator.String{
+								stringvalidatorinternal.IsURLWithHTTPSValidator(),
+							},
+						},
+
+						"pkce_method": schema.StringAttribute{
+							Description:         oidcPkceMethodDescription.Description,
+							MarkdownDescription: oidcPkceMethodDescription.MarkdownDescription,
+							Optional:            true,
+							Computed:            true,
+
+							Default: stringdefault.StaticString(string(management.ENUMIDENTITYPROVIDERPKCEMETHOD_NONE)),
+
+							Validators: []validator.String{
+								stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderPKCEMethodEnumValues)...),
+							},
+						},
+
+						"jwks_endpoint": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the OIDC identity provider's jwks endpoint. This value must be a URL that uses https.").Description,
+							Required:    true,
+
+							Validators: []validator.String{
+								stringvalidatorinternal.IsURLWithHTTPSValidator(),
+							},
+						},
+
+						"scopes": schema.SetAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("An array that specifies the scopes to include in the authentication request to the OIDC identity provider.").Description,
+							Required:    true,
+
+							ElementType: types.StringType,
+
+							Validators: []validator.Set{
+								setvalidator.SizeAtLeast(attrMinLength),
+								setvalidator.ValueStringsAre(
+									stringvalidator.LengthAtLeast(attrMinLength),
+								),
+							},
+						},
+
+						"token_endpoint": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the OIDC identity provider's token endpoint. This value must be a URL that uses https.").Description,
+							Required:    true,
+
+							Validators: []validator.String{
+								stringvalidatorinternal.IsURLWithHTTPSValidator(),
+							},
+						},
+
+						"token_endpoint_auth_method": schema.StringAttribute{
+							Description:         oidcTokenEndpointAuthMethodDescription.Description,
+							MarkdownDescription: oidcTokenEndpointAuthMethodDescription.MarkdownDescription,
+							Optional:            true,
+							Computed:            true,
+
+							Default: stringdefault.StaticString(string(management.ENUMIDENTITYPROVIDEROIDCTOKENAUTHMETHOD_CLIENT_SECRET_BASIC)),
+
+							Validators: []validator.String{
+								stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderOIDCTokenAuthMethodEnumValues)...),
+							},
+						},
+
+						"userinfo_endpoint": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the OIDC identity provider's userInfo endpoint. This value must be a URL that uses https.").Description,
+							Optional:    true,
+
+							Validators: []validator.String{
+								stringvalidatorinternal.IsURLWithHTTPSValidator(),
+							},
 						},
 					},
-
-					"token_endpoint": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the OIDC identity provider's token endpoint. This value must be a URL that uses https.").Description,
-						Required:    true,
-
-						Validators: []validator.String{
-							stringvalidatorinternal.IsURLWithHTTPSValidator(),
-						},
-					},
-
-					"token_endpoint_auth_method": schema.StringAttribute{
-						Description:         oidcTokenEndpointAuthMethodDescription.Description,
-						MarkdownDescription: oidcTokenEndpointAuthMethodDescription.MarkdownDescription,
-						Optional:            true,
-						Computed:            true,
-
-						Default: stringdefault.StaticString(string(management.ENUMIDENTITYPROVIDEROIDCTOKENAUTHMETHOD_CLIENT_SECRET_BASIC)),
-
-						Validators: []validator.String{
-							stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderOIDCTokenAuthMethodEnumValues)...),
-						},
-					},
-
-					"userinfo_endpoint": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the OIDC identity provider's userInfo endpoint. This value must be a URL that uses https.").Description,
-						Optional:    true,
-
-						Validators: []validator.String{
-							stringvalidatorinternal.IsURLWithHTTPSValidator(),
-						},
-					},
-				},
+				),
 
 				providerAttributeList,
 			),
@@ -748,156 +760,159 @@ func (r *IdentityProviderResource) Schema(ctx context.Context, req resource.Sche
 			"saml": identityProviderSchemaAttribute(
 				framework.SchemaAttributeDescriptionFromMarkdown("A single block that specifies options for connectivity to a SAML 2.0 compliant identity provider."),
 
-				map[string]schema.Attribute{
-					"authentication_request_signed": schema.BoolAttribute{
-						Description:         samlAuthenticationRequestSignedDescription.Description,
-						MarkdownDescription: samlAuthenticationRequestSignedDescription.MarkdownDescription,
-						Optional:            true,
-						Computed:            true,
+				utils.MergeResourceSchemaAttributeMapsRtn(
+					beta.SAMLResourceSchemaItems(),
+					map[string]schema.Attribute{
+						"authentication_request_signed": schema.BoolAttribute{
+							Description:         samlAuthenticationRequestSignedDescription.Description,
+							MarkdownDescription: samlAuthenticationRequestSignedDescription.MarkdownDescription,
+							Optional:            true,
+							Computed:            true,
 
-						Default: booldefault.StaticBool(false),
-					},
-
-					"idp_entity_id": schema.StringAttribute{
-						Description:         samlIdpEntityIdDescription.Description,
-						MarkdownDescription: samlIdpEntityIdDescription.MarkdownDescription,
-						Required:            true,
-
-						Validators: []validator.String{
-							stringvalidator.LengthAtLeast(attrMinLength),
+							Default: booldefault.StaticBool(false),
 						},
-					},
 
-					"sp_entity_id": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the service provider's entity ID, used to look up the application.").Description,
-						Required:    true,
+						"idp_entity_id": schema.StringAttribute{
+							Description:         samlIdpEntityIdDescription.Description,
+							MarkdownDescription: samlIdpEntityIdDescription.MarkdownDescription,
+							Required:            true,
 
-						Validators: []validator.String{
-							stringvalidator.LengthAtLeast(attrMinLength),
+							Validators: []validator.String{
+								stringvalidator.LengthAtLeast(attrMinLength),
+							},
 						},
-					},
 
-					"idp_verification": schema.SingleNestedAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A single object that specifies settings for SAML IdP verification, including the list of IdP certificates used to verify the signature on the signed assertion of the identity provider.").Description,
-						Required:    true,
+						"sp_entity_id": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the service provider's entity ID, used to look up the application.").Description,
+							Required:    true,
 
-						Attributes: map[string]schema.Attribute{
-							"certificates": schema.SetNestedAttribute{
-								Description: framework.SchemaAttributeDescriptionFromMarkdown("An unordered list that specifies the identity provider's certificate IDs used to verify the signature on the signed assertion from the identity provider. Signing is done with a private key and verified with a public key.").Description,
-								Required:    true,
+							Validators: []validator.String{
+								stringvalidator.LengthAtLeast(attrMinLength),
+							},
+						},
 
-								NestedObject: schema.NestedAttributeObject{
+						"idp_verification": schema.SingleNestedAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A single object that specifies settings for SAML IdP verification, including the list of IdP certificates used to verify the signature on the signed assertion of the identity provider.").Description,
+							Required:    true,
+
+							Attributes: map[string]schema.Attribute{
+								"certificates": schema.SetNestedAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("An unordered list that specifies the identity provider's certificate IDs used to verify the signature on the signed assertion from the identity provider. Signing is done with a private key and verified with a public key.").Description,
+									Required:    true,
+
+									NestedObject: schema.NestedAttributeObject{
+
+										Attributes: map[string]schema.Attribute{
+											"id": schema.StringAttribute{
+												Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the identity provider's certificate ID used to verify the signature on the signed assertion from the identity provider.  Must be a valid PingOne resource ID.").Description,
+												Required:    true,
+
+												CustomType: pingonetypes.ResourceIDType{},
+											},
+										},
+									},
+
+									Validators: []validator.Set{
+										setvalidator.SizeAtLeast(attrMinLength),
+									},
+								},
+							},
+						},
+
+						"sp_signing": schema.SingleNestedAttribute{
+							Description:         samlSpSigningDescription.Description,
+							MarkdownDescription: samlSpSigningDescription.MarkdownDescription,
+							Optional:            true,
+
+							Attributes: map[string]schema.Attribute{
+								"algorithm": schema.StringAttribute{
+									Description:         samlSpSigningAlgorithmDescription.Description,
+									MarkdownDescription: samlSpSigningAlgorithmDescription.MarkdownDescription,
+									Optional:            true,
+
+									Validators: []validator.String{
+										stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderSAMLSigningAlgorithmEnumValues)...),
+									},
+								},
+
+								"key": schema.SingleNestedAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A single object that specifies settings for the SAML Sp Signing key.").Description,
+									Required:    true,
 
 									Attributes: map[string]schema.Attribute{
 										"id": schema.StringAttribute{
-											Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the identity provider's certificate ID used to verify the signature on the signed assertion from the identity provider.  Must be a valid PingOne resource ID.").Description,
+											Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the service provider's signing key ID.  Must be a valid PingOne resource ID.").Description,
 											Required:    true,
 
 											CustomType: pingonetypes.ResourceIDType{},
 										},
 									},
 								},
+							},
+						},
 
-								Validators: []validator.Set{
-									setvalidator.SizeAtLeast(attrMinLength),
-								},
+						"sso_binding": schema.StringAttribute{
+							Description:         samlSSOBindingDescription.Description,
+							MarkdownDescription: samlSSOBindingDescription.MarkdownDescription,
+							Required:            true,
+
+							Validators: []validator.String{
+								stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderSAMLSSOBindingEnumValues)...),
+							},
+						},
+
+						"sso_endpoint": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the SSO endpoint for the authentication request.  This value must be a URL that uses http or https.").Description,
+							Required:    true,
+
+							Validators: []validator.String{
+								stringvalidatorinternal.IsURLWithHTTPorHTTPSValidator(),
+							},
+						},
+
+						"slo_binding": schema.StringAttribute{
+							Description:         samlSLOBindingDescription.Description,
+							MarkdownDescription: samlSLOBindingDescription.MarkdownDescription,
+							Optional:            true,
+							Computed:            true,
+
+							Default: stringdefault.StaticString(string(management.ENUMIDENTITYPROVIDERSAMLSLOBINDING_POST)),
+
+							Validators: []validator.String{
+								stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderSAMLSSOBindingEnumValues)...),
+							},
+						},
+
+						"slo_endpoint": schema.StringAttribute{
+							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the logout endpoint URL. This is an optional property. However, if a logout endpoint URL is not defined, logout actions result in an error.  This value must be a URL that uses http or https.").Description,
+							Optional:    true,
+
+							Validators: []validator.String{
+								stringvalidatorinternal.IsURLWithHTTPorHTTPSValidator(),
+							},
+						},
+
+						"slo_response_endpoint": schema.StringAttribute{
+							Description:         samlSLOResponseEndpointDescription.Description,
+							MarkdownDescription: samlSLOResponseEndpointDescription.MarkdownDescription,
+							Optional:            true,
+
+							Validators: []validator.String{
+								stringvalidatorinternal.IsURLWithHTTPorHTTPSValidator(),
+							},
+						},
+
+						"slo_window": schema.Int32Attribute{
+							Description:         samlSLOWindowDescription.Description,
+							MarkdownDescription: samlSLOWindowDescription.MarkdownDescription,
+							Optional:            true,
+
+							Validators: []validator.Int32{
+								int32validator.Between(samlSloWindowMin, samlSloWindowMax),
 							},
 						},
 					},
-
-					"sp_signing": schema.SingleNestedAttribute{
-						Description:         samlSpSigningDescription.Description,
-						MarkdownDescription: samlSpSigningDescription.MarkdownDescription,
-						Optional:            true,
-
-						Attributes: map[string]schema.Attribute{
-							"algorithm": schema.StringAttribute{
-								Description:         samlSpSigningAlgorithmDescription.Description,
-								MarkdownDescription: samlSpSigningAlgorithmDescription.MarkdownDescription,
-								Optional:            true,
-
-								Validators: []validator.String{
-									stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderSAMLSigningAlgorithmEnumValues)...),
-								},
-							},
-
-							"key": schema.SingleNestedAttribute{
-								Description: framework.SchemaAttributeDescriptionFromMarkdown("A single object that specifies settings for the SAML Sp Signing key.").Description,
-								Required:    true,
-
-								Attributes: map[string]schema.Attribute{
-									"id": schema.StringAttribute{
-										Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the service provider's signing key ID.  Must be a valid PingOne resource ID.").Description,
-										Required:    true,
-
-										CustomType: pingonetypes.ResourceIDType{},
-									},
-								},
-							},
-						},
-					},
-
-					"sso_binding": schema.StringAttribute{
-						Description:         samlSSOBindingDescription.Description,
-						MarkdownDescription: samlSSOBindingDescription.MarkdownDescription,
-						Required:            true,
-
-						Validators: []validator.String{
-							stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderSAMLSSOBindingEnumValues)...),
-						},
-					},
-
-					"sso_endpoint": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the SSO endpoint for the authentication request.  This value must be a URL that uses http or https.").Description,
-						Required:    true,
-
-						Validators: []validator.String{
-							stringvalidatorinternal.IsURLWithHTTPorHTTPSValidator(),
-						},
-					},
-
-					"slo_binding": schema.StringAttribute{
-						Description:         samlSLOBindingDescription.Description,
-						MarkdownDescription: samlSLOBindingDescription.MarkdownDescription,
-						Optional:            true,
-						Computed:            true,
-
-						Default: stringdefault.StaticString(string(management.ENUMIDENTITYPROVIDERSAMLSLOBINDING_POST)),
-
-						Validators: []validator.String{
-							stringvalidator.OneOf(utils.EnumSliceToStringSlice(management.AllowedEnumIdentityProviderSAMLSSOBindingEnumValues)...),
-						},
-					},
-
-					"slo_endpoint": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the logout endpoint URL. This is an optional property. However, if a logout endpoint URL is not defined, logout actions result in an error.  This value must be a URL that uses http or https.").Description,
-						Optional:    true,
-
-						Validators: []validator.String{
-							stringvalidatorinternal.IsURLWithHTTPorHTTPSValidator(),
-						},
-					},
-
-					"slo_response_endpoint": schema.StringAttribute{
-						Description:         samlSLOResponseEndpointDescription.Description,
-						MarkdownDescription: samlSLOResponseEndpointDescription.MarkdownDescription,
-						Optional:            true,
-
-						Validators: []validator.String{
-							stringvalidatorinternal.IsURLWithHTTPorHTTPSValidator(),
-						},
-					},
-
-					"slo_window": schema.Int32Attribute{
-						Description:         samlSLOWindowDescription.Description,
-						MarkdownDescription: samlSLOWindowDescription.MarkdownDescription,
-						Optional:            true,
-
-						Validators: []validator.Int32{
-							int32validator.Between(samlSloWindowMin, samlSloWindowMax),
-						},
-					},
-				},
+				),
 
 				providerAttributeList,
 			),
@@ -1642,6 +1657,8 @@ func (p *identityProviderResourceModelV1) expand(ctx context.Context) (*manageme
 			idpData.SetUserInfoEndpoint(plan.UserinfoEndpoint.ValueString())
 		}
 
+		beta.AddOIDCBeta(&idpData, plan.ExternalIdpAccountLinkingAttributeResourceModel)
+
 		data.IdentityProviderOIDC = &idpData
 		processedCount += 1
 	}
@@ -1740,6 +1757,8 @@ func (p *identityProviderResourceModelV1) expand(ctx context.Context) (*manageme
 		if !plan.SloWindow.IsNull() && !plan.SloWindow.IsUnknown() {
 			idpData.SetSloWindow(plan.SloWindow.ValueInt32())
 		}
+
+		beta.AddSAMLBeta(&idpData, plan.ExternalIdpAccountLinkingAttributeResourceModel)
 
 		data.IdentityProviderSAML = &idpData
 		processedCount += 1
@@ -2007,19 +2026,22 @@ func identityProviderOIDCToTF(idpApiObject *management.IdentityProviderOIDC) (ty
 		return types.ObjectNull(identityProviderOIDCTFObjectTypes), diags
 	}
 
-	attributesMap := map[string]attr.Value{
-		"authorization_endpoint":     framework.StringOkToTF(idpApiObject.GetAuthorizationEndpointOk()),
-		"client_id":                  framework.StringOkToTF(idpApiObject.GetClientIdOk()),
-		"client_secret":              framework.StringOkToTF(idpApiObject.GetClientSecretOk()),
-		"discovery_endpoint":         framework.StringOkToTF(idpApiObject.GetDiscoveryEndpointOk()),
-		"issuer":                     framework.StringOkToTF(idpApiObject.GetIssuerOk()),
-		"pkce_method":                framework.EnumOkToTF(idpApiObject.GetPkceMethodOk()),
-		"jwks_endpoint":              framework.StringOkToTF(idpApiObject.GetJwksEndpointOk()),
-		"scopes":                     framework.StringSetOkToTF(idpApiObject.GetScopesOk()),
-		"token_endpoint":             framework.StringOkToTF(idpApiObject.GetTokenEndpointOk()),
-		"token_endpoint_auth_method": framework.EnumOkToTF(idpApiObject.GetTokenEndpointAuthMethodOk()),
-		"userinfo_endpoint":          framework.StringOkToTF(idpApiObject.GetUserInfoEndpointOk()),
-	}
+	attributesMap := utils.MergeAttributeValueMapsRtn(
+		beta.OIDCBetaToTF(idpApiObject),
+		map[string]attr.Value{
+			"authorization_endpoint":     framework.StringOkToTF(idpApiObject.GetAuthorizationEndpointOk()),
+			"client_id":                  framework.StringOkToTF(idpApiObject.GetClientIdOk()),
+			"client_secret":              framework.StringOkToTF(idpApiObject.GetClientSecretOk()),
+			"discovery_endpoint":         framework.StringOkToTF(idpApiObject.GetDiscoveryEndpointOk()),
+			"issuer":                     framework.StringOkToTF(idpApiObject.GetIssuerOk()),
+			"pkce_method":                framework.EnumOkToTF(idpApiObject.GetPkceMethodOk()),
+			"jwks_endpoint":              framework.StringOkToTF(idpApiObject.GetJwksEndpointOk()),
+			"scopes":                     framework.StringSetOkToTF(idpApiObject.GetScopesOk()),
+			"token_endpoint":             framework.StringOkToTF(idpApiObject.GetTokenEndpointOk()),
+			"token_endpoint_auth_method": framework.EnumOkToTF(idpApiObject.GetTokenEndpointAuthMethodOk()),
+			"userinfo_endpoint":          framework.StringOkToTF(idpApiObject.GetUserInfoEndpointOk()),
+		},
+	)
 
 	returnVar, d := types.ObjectValue(identityProviderOIDCTFObjectTypes, attributesMap)
 	diags.Append(d...)
@@ -2046,19 +2068,22 @@ func identityProviderSAMLToTF(idpApiObject *management.IdentityProviderSAML) (ty
 		return types.ObjectNull(identityProviderSAMLTFObjectTypes), diags
 	}
 
-	attributesMap := map[string]attr.Value{
-		"authentication_request_signed": framework.BoolOkToTF(idpApiObject.GetAuthnRequestSignedOk()),
-		"idp_entity_id":                 framework.StringOkToTF(idpApiObject.GetIdpEntityIdOk()),
-		"sp_entity_id":                  framework.StringOkToTF(idpApiObject.GetSpEntityIdOk()),
-		"idp_verification":              idpVerification,
-		"sp_signing":                    spSigning,
-		"sso_binding":                   framework.EnumOkToTF(idpApiObject.GetSsoBindingOk()),
-		"sso_endpoint":                  framework.StringOkToTF(idpApiObject.GetSsoEndpointOk()),
-		"slo_binding":                   framework.EnumOkToTF(idpApiObject.GetSloBindingOk()),
-		"slo_endpoint":                  framework.StringOkToTF(idpApiObject.GetSloEndpointOk()),
-		"slo_response_endpoint":         framework.StringOkToTF(idpApiObject.GetSloResponseEndpointOk()),
-		"slo_window":                    framework.Int32OkToTF(idpApiObject.GetSloWindowOk()),
-	}
+	attributesMap := utils.MergeAttributeValueMapsRtn(
+		beta.SAMLBetaToTF(idpApiObject),
+		map[string]attr.Value{
+			"authentication_request_signed": framework.BoolOkToTF(idpApiObject.GetAuthnRequestSignedOk()),
+			"idp_entity_id":                 framework.StringOkToTF(idpApiObject.GetIdpEntityIdOk()),
+			"sp_entity_id":                  framework.StringOkToTF(idpApiObject.GetSpEntityIdOk()),
+			"idp_verification":              idpVerification,
+			"sp_signing":                    spSigning,
+			"sso_binding":                   framework.EnumOkToTF(idpApiObject.GetSsoBindingOk()),
+			"sso_endpoint":                  framework.StringOkToTF(idpApiObject.GetSsoEndpointOk()),
+			"slo_binding":                   framework.EnumOkToTF(idpApiObject.GetSloBindingOk()),
+			"slo_endpoint":                  framework.StringOkToTF(idpApiObject.GetSloEndpointOk()),
+			"slo_response_endpoint":         framework.StringOkToTF(idpApiObject.GetSloResponseEndpointOk()),
+			"slo_window":                    framework.Int32OkToTF(idpApiObject.GetSloWindowOk()),
+		},
+	)
 
 	returnVar, d := types.ObjectValue(identityProviderSAMLTFObjectTypes, attributesMap)
 	diags.Append(d...)
