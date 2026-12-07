@@ -1520,14 +1520,21 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 			phoneDeliverySettingsId, serviceChannels, d = parsePhoneDeliverySettingsChannels(createResponse)
 			resp.Diagnostics.Append(d...)
 			if resp.Diagnostics.HasError() {
+				r.deleteSyniverseChannelsOnFailedCreate(ctx, plan.EnvironmentId.ValueString(), phoneDeliverySettingsId, &resp.Diagnostics)
 				return
 			}
 
 			phoneDeliverySettingsUpdate, d = plan.expand(ctx, nil, serviceChannels)
 			resp.Diagnostics.Append(d...)
 			if resp.Diagnostics.HasError() {
+				r.deleteSyniverseChannelsOnFailedCreate(ctx, plan.EnvironmentId.ValueString(), phoneDeliverySettingsId, &resp.Diagnostics)
 				return
 			}
+
+			// plan.Id is unknown after the initial create call.  Include the id returned
+			// by the API in the follow-up PUT body so the API treats this as an update
+			// to the newly-created resource rather than a same-name create.
+			phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels.SetId(phoneDeliverySettingsId)
 
 			// Override the server-owned fields (required in the PUT body) with
 			// the fresh values from the create response, in case the values
@@ -1572,6 +1579,9 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 			&response,
 		)...)
 		if resp.Diagnostics.HasError() {
+			if !plan.ProviderCustomSyniverseChannels.IsNull() && !plan.ProviderCustomSyniverseChannels.IsUnknown() {
+				r.deleteSyniverseChannelsOnFailedCreate(ctx, plan.EnvironmentId.ValueString(), phoneDeliverySettingsId, &resp.Diagnostics)
+			}
 			return
 		}
 
@@ -2176,6 +2186,22 @@ func parsePhoneDeliverySettingsChannels(apiObject *management.NotificationsSetti
 	}
 
 	return apiObjectInstance.GetId(), apiObjectInstance.GetChannels(), diags
+}
+
+// deleteSyniverseChannelsOnFailedCreate reverts the initial create POST when
+// the follow-up channel-selection PUT cannot be completed.  Without this, a
+// failed create leaves an orphan sender that blocks retrying the same name.
+func (r *PhoneDeliverySettingsResource) deleteSyniverseChannelsOnFailedCreate(ctx context.Context, environmentId string, phoneDeliverySettingsId string, diags *diag.Diagnostics) {
+	if phoneDeliverySettingsId == "" {
+		return
+	}
+
+	if _, err := r.Client.ManagementAPIClient.PhoneDeliverySettingsApi.DeletePhoneDeliverySettings(ctx, environmentId, phoneDeliverySettingsId).Execute(); err != nil {
+		diags.AddWarning(
+			"Failed to clean up Syniverse Channels phone delivery settings",
+			fmt.Sprintf("The resource %q was created before the channel-selection update failed, but could not be deleted.  It may need to be removed manually.  Delete error: %s", phoneDeliverySettingsId, err),
+		)
+	}
 }
 
 // phoneDeliverySettingsSyniverseChannelsWithSelection applies the configured

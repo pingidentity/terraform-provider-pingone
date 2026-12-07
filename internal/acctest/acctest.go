@@ -357,6 +357,10 @@ func PreCheckSyniverseChannels(t *testing.T) {
 	if v := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_AUTH_TOKEN"); v == "" {
 		t.Fatal("PINGONE_SYNIVERSE_CHANNELS_AUTH_TOKEN is missing and must be set")
 	}
+
+	if v := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_CHANNEL_NAME"); v == "" {
+		t.Fatal("PINGONE_SYNIVERSE_CHANNELS_CHANNEL_NAME is missing and must be set")
+	}
 }
 
 func ErrorCheck(t *testing.T) resource.ErrorCheckFunc {

@@ -308,7 +308,7 @@ func TestAccPhoneDeliverySettings_Custom_SyniverseChannels(t *testing.T) {
 
 	syniverseChannelsAuthToken := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_AUTH_TOKEN")
 	senderName := resourceName + "-sender"
-	selectedChannelName := resourceName + "-channel"
+	selectedChannelName := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_CHANNEL_NAME")
 
 	check := resource.ComposeTestCheckFunc(
 		resource.TestMatchResourceAttr(resourceFullName, "id", verify.P1ResourceIDRegexpFullString),
@@ -320,7 +320,7 @@ func TestAccPhoneDeliverySettings_Custom_SyniverseChannels(t *testing.T) {
 		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_syniverse_channels.name", senderName),
 		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_syniverse_channels.auth_token", syniverseChannelsAuthToken),
 		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_syniverse_channels.selected_channel_name", selectedChannelName),
-		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_syniverse_channels.channels.#", "1"),
+		resource.TestMatchResourceAttr(resourceFullName, "provider_custom_syniverse_channels.channels.#", regexp.MustCompile(`[1-9][0-9]*`)),
 		resource.TestCheckTypeSetElemNestedAttrs(resourceFullName, "provider_custom_syniverse_channels.channels.*", map[string]string{
 			"name":     selectedChannelName,
 			"selected": "true",
@@ -369,12 +369,12 @@ func TestAccPhoneDeliverySettings_Custom_SyniverseChannels(t *testing.T) {
 			},
 			// Errors
 			{
-				Config:      testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, syniverseChannelsAuthToken, resourceName+"-unknownchannel"),
-				ExpectError: regexp.MustCompile(`does not match any channel`),
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, "unknownauthtoken", selectedChannelName),
+				ExpectError: regexp.MustCompile(`Authentication error`),
 			},
 			{
-				Config:      testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, "unknownauthtoken", selectedChannelName),
-				ExpectError: regexp.MustCompile(`Authentication Error`),
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, syniverseChannelsAuthToken, resourceName+"-unknownchannel"),
+				ExpectError: regexp.MustCompile(`Invalid selected_channel_name`),
 			},
 		},
 	})
