@@ -888,6 +888,34 @@ func (p *PhoneDeliverySettingsDataSourceModel) toState(ctx context.Context, apiO
 		}
 	}
 
+	if v := apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioMessagingService; v != nil {
+		apiObjectCommon = management.NotificationsSettingsPhoneDeliverySettingsCommon{
+			Id:          v.Id,
+			Environment: v.Environment,
+			Provider:    v.Provider,
+			CreatedAt:   v.CreatedAt,
+			UpdatedAt:   v.UpdatedAt,
+		}
+	}
+
+	if v := apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels; v != nil {
+		apiObjectCommon = management.NotificationsSettingsPhoneDeliverySettingsCommon{
+			Id:          v.Id,
+			Environment: v.Environment,
+			Provider:    v.Provider,
+			CreatedAt:   v.CreatedAt,
+			UpdatedAt:   v.UpdatedAt,
+		}
+	}
+
+	if apiObjectCommon.Provider == "" {
+		diags.AddError(
+			"Unsupported phone delivery settings provider",
+			"The API response could not be mapped to a supported provider variant.  Please raise an issue with the provider maintainers.",
+		)
+		return diags
+	}
+
 	p.Id = framework.PingOneResourceIDOkToTF(apiObjectCommon.GetIdOk())
 	p.EnvironmentId = framework.PingOneResourceIDToTF(*apiObjectCommon.GetEnvironment().Id)
 	p.PhoneDeliverySettingsId = framework.PingOneResourceIDOkToTF(apiObjectCommon.GetIdOk())
@@ -919,7 +947,7 @@ func (p *PhoneDeliverySettingsDataSourceModel) toState(ctx context.Context, apiO
 	}
 
 	if p.ProviderType.Equal(types.StringValue(string(management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_TWILIO_VERIFY))) {
-		p.ProviderCustomTwilioVerify, d = toStatePhoneDeliverySettingsProviderCustomTwilioVerify(ctx, nil, apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse)
+		p.ProviderCustomTwilioVerify, d = toStatePhoneDeliverySettingsProviderCustomTwilioVerify(nil, apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse)
 		diags.Append(d...)
 	} else {
 		p.ProviderCustomTwilioVerify = types.ObjectNull(twilioVerifyTFObjectTypes)

@@ -1990,6 +1990,34 @@ func (p *PhoneDeliverySettingsResourceModel) toState(ctx context.Context, apiObj
 		}
 	}
 
+	if v := apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioMessagingService; v != nil {
+		apiObjectCommon = management.NotificationsSettingsPhoneDeliverySettingsCommon{
+			Id:          v.Id,
+			Environment: v.Environment,
+			Provider:    v.Provider,
+			CreatedAt:   v.CreatedAt,
+			UpdatedAt:   v.UpdatedAt,
+		}
+	}
+
+	if v := apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels; v != nil {
+		apiObjectCommon = management.NotificationsSettingsPhoneDeliverySettingsCommon{
+			Id:          v.Id,
+			Environment: v.Environment,
+			Provider:    v.Provider,
+			CreatedAt:   v.CreatedAt,
+			UpdatedAt:   v.UpdatedAt,
+		}
+	}
+
+	if apiObjectCommon.Provider == "" {
+		diags.AddError(
+			"Unsupported phone delivery settings provider",
+			"The API response could not be mapped to a supported provider variant.  Please raise an issue with the provider maintainers.",
+		)
+		return diags
+	}
+
 	p.Id = framework.PingOneResourceIDOkToTF(apiObjectCommon.GetIdOk())
 	p.EnvironmentId = framework.PingOneResourceIDToTF(*apiObjectCommon.GetEnvironment().Id)
 	p.ProviderType = framework.EnumOkToTF(apiObjectCommon.GetProviderOk())
@@ -2056,7 +2084,7 @@ func (p *PhoneDeliverySettingsResourceModel) toState(ctx context.Context, apiObj
 			return diags
 		}
 
-		p.ProviderCustomTwilioVerify, d = toStatePhoneDeliverySettingsProviderCustomTwilioVerify(ctx, providerPlan, apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse)
+		p.ProviderCustomTwilioVerify, d = toStatePhoneDeliverySettingsProviderCustomTwilioVerify(providerPlan, apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse)
 		diags.Append(d...)
 	} else {
 		p.ProviderCustomTwilioVerify = types.ObjectNull(twilioVerifyTFObjectTypes)
@@ -2293,7 +2321,7 @@ func toStatePhoneDeliverySettingsProviderCustomSyniverse(ctx context.Context, pl
 	return objValue, diags
 }
 
-func toStatePhoneDeliverySettingsProviderCustomTwilioVerify(ctx context.Context, planData *PhoneDeliverySettingsProviderCustomTwilioVerifyResourceModel, apiObject *management.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse) (basetypes.ObjectValue, diag.Diagnostics) {
+func toStatePhoneDeliverySettingsProviderCustomTwilioVerify(planData *PhoneDeliverySettingsProviderCustomTwilioVerifyResourceModel, apiObject *management.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse) (basetypes.ObjectValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if apiObject == nil || apiObject.GetId() == "" {

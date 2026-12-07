@@ -189,7 +189,7 @@ resource "pingone_phone_delivery_settings" "my_awesome_custom_provider_custom_he
 
 - `created_at` (String) A string that specifies the time the resource was created.
 - `id` (String) The ID of this resource.
-- `provider_type` (String) A string that specifies the type of the phone delivery service.  Options are `CUSTOM_PROVIDER`, `CUSTOM_SYNIVERSE`, `CUSTOM_TWILIO`, `CUSTOM_TWILIO_VERIFY`.
+- `provider_type` (String) A string that specifies the type of the phone delivery service.  Options are `CUSTOM_PROVIDER`, `CUSTOM_SYNIVERSE`, `CUSTOM_SYNIVERSE_CHANNELS`, `CUSTOM_TWILIO`, `CUSTOM_TWILIO_MESSAGING_SERVICE`, `CUSTOM_TWILIO_VERIFY`.
 - `updated_at` (String) A string that specifies the time the resource was last updated.
 
 <a id="nestedatt--provider_custom"></a>
