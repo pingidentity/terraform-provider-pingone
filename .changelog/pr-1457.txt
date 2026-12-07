@@ -1,0 +1,3 @@
+```release-note:enhancement
+`resource/pingone_phone_delivery_settings` + `data-source/pingone_phone_delivery_settings`: Added a `provider_custom_syniverse_channels` configuration block to support Syniverse Channels phone delivery providers, including channel selection via `selected_channel_name`.
+```

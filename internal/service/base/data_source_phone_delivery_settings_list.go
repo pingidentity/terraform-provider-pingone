@@ -132,6 +132,10 @@ func (r *PhoneDeliverySettingsListDataSource) Read(ctx context.Context, req data
 						if v := item.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse; v != nil {
 							phoneDeliverySettingsIds = append(phoneDeliverySettingsIds, v.GetId())
 						}
+
+						if v := item.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels; v != nil {
+							phoneDeliverySettingsIds = append(phoneDeliverySettingsIds, v.GetId())
+						}
 					}
 				}
 

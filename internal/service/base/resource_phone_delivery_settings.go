@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
@@ -42,14 +44,15 @@ import (
 type PhoneDeliverySettingsResource serviceClientType
 
 type PhoneDeliverySettingsResourceModel struct {
-	Id                      pingonetypes.ResourceIDValue `tfsdk:"id"`
-	EnvironmentId           pingonetypes.ResourceIDValue `tfsdk:"environment_id"`
-	ProviderType            types.String                 `tfsdk:"provider_type"`
-	ProviderCustom          types.Object                 `tfsdk:"provider_custom"`
-	ProviderCustomTwilio    types.Object                 `tfsdk:"provider_custom_twilio"`
-	ProviderCustomSyniverse types.Object                 `tfsdk:"provider_custom_syniverse"`
-	CreatedAt               timetypes.RFC3339            `tfsdk:"created_at"`
-	UpdatedAt               timetypes.RFC3339            `tfsdk:"updated_at"`
+	Id                              pingonetypes.ResourceIDValue `tfsdk:"id"`
+	EnvironmentId                   pingonetypes.ResourceIDValue `tfsdk:"environment_id"`
+	ProviderType                    types.String                 `tfsdk:"provider_type"`
+	ProviderCustom                  types.Object                 `tfsdk:"provider_custom"`
+	ProviderCustomTwilio            types.Object                 `tfsdk:"provider_custom_twilio"`
+	ProviderCustomSyniverse         types.Object                 `tfsdk:"provider_custom_syniverse"`
+	ProviderCustomSyniverseChannels types.Object                 `tfsdk:"provider_custom_syniverse_channels"`
+	CreatedAt                       timetypes.RFC3339            `tfsdk:"created_at"`
+	UpdatedAt                       timetypes.RFC3339            `tfsdk:"updated_at"`
 }
 
 type PhoneDeliverySettingsProviderCustomResourceModel struct {
@@ -113,6 +116,31 @@ type PhoneDeliverySettingsProviderCustomSyniverseResourceModel struct {
 	AuthToken       types.String `tfsdk:"auth_token"`
 	SelectedNumbers types.Set    `tfsdk:"selected_numbers"`
 	ServiceNumbers  types.Set    `tfsdk:"service_numbers"`
+}
+
+type PhoneDeliverySettingsProviderCustomSyniverseChannelsResourceModel struct {
+	Name                        types.String `tfsdk:"name"`
+	AuthToken                   types.String `tfsdk:"auth_token"`
+	SelectedChannelName         types.String `tfsdk:"selected_channel_name"`
+	Channels                    types.Set    `tfsdk:"channels"`
+	DeliveryConfigurationsExist types.Bool   `tfsdk:"delivery_configurations_exist"`
+	SmsTopicSubscription        types.Object `tfsdk:"sms_topic_subscription"`
+	VoiceTopicSubscription      types.Object `tfsdk:"voice_topic_subscription"`
+}
+
+type PhoneDeliverySettingsProviderCustomSyniverseChannelResourceModel struct {
+	Id           types.String `tfsdk:"id"`
+	Name         types.String `tfsdk:"name"`
+	Priority     types.String `tfsdk:"priority"`
+	Capabilities types.Set    `tfsdk:"capabilities"`
+	Available    types.Bool   `tfsdk:"available"`
+	CreatedAt    types.String `tfsdk:"created_at"`
+	Selected     types.Bool   `tfsdk:"selected"`
+}
+
+type PhoneDeliverySettingsProviderCustomSyniverseTopicSubscriptionResourceModel struct {
+	Subscribed   types.Bool   `tfsdk:"subscribed"`
+	StartDateStr types.String `tfsdk:"start_date_str"`
 }
 
 var (
@@ -186,6 +214,37 @@ var (
 		}},
 	}
 
+	syniverseChannelTFObjectTypes = map[string]attr.Type{
+		"available":    types.BoolType,
+		"capabilities": types.SetType{ElemType: types.StringType},
+		"created_at":   types.StringType,
+		"id":           types.StringType,
+		"name":         types.StringType,
+		"priority":     types.StringType,
+		"selected":     types.BoolType,
+	}
+
+	syniverseChannelsTFObjectTypes = map[string]attr.Type{
+		"auth_token": types.StringType,
+		"channels": types.SetType{ElemType: types.ObjectType{
+			AttrTypes: syniverseChannelTFObjectTypes,
+		}},
+		"delivery_configurations_exist": types.BoolType,
+		"name":                          types.StringType,
+		"selected_channel_name":         types.StringType,
+		"sms_topic_subscription": types.ObjectType{
+			AttrTypes: syniverseTopicSubscriptionTFObjectTypes,
+		},
+		"voice_topic_subscription": types.ObjectType{
+			AttrTypes: syniverseTopicSubscriptionTFObjectTypes,
+		},
+	}
+
+	syniverseTopicSubscriptionTFObjectTypes = map[string]attr.Type{
+		"start_date_str": types.StringType,
+		"subscribed":     types.BoolType,
+	}
+
 	customSelectedNumbersTFObjectTypes = map[string]attr.Type{
 		"number":              types.StringType,
 		"selected":            types.BoolType,
@@ -228,6 +287,7 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 		"provider_custom",
 		"provider_custom_twilio",
 		"provider_custom_syniverse",
+		"provider_custom_syniverse_channels",
 	}).RequiresReplaceNestedAttributes()
 
 	providerCustomAuthenticationMethodDescription := framework.SchemaAttributeDescriptionFromMarkdown(
@@ -356,6 +416,7 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 		"provider_custom",
 		"provider_custom_twilio",
 		"provider_custom_syniverse",
+		"provider_custom_syniverse_channels",
 	}).RequiresReplaceNestedAttributes()
 
 	providerCustomTwilioAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
@@ -373,11 +434,46 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 		"provider_custom",
 		"provider_custom_twilio",
 		"provider_custom_syniverse",
+		"provider_custom_syniverse_channels",
 	}).RequiresReplaceNestedAttributes()
 
 	providerCustomSyniverseAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		"The secret key of the Syniverse account.",
 	).RequiresReplace()
+
+	// Syniverse Channels provider
+	providerCustomSyniverseChannelsDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A single nested attribute with attributes that describe phone delivery settings for a custom Syniverse account using Syniverse Channels.",
+	).ExactlyOneOf([]string{
+		"provider_custom",
+		"provider_custom_twilio",
+		"provider_custom_syniverse",
+		"provider_custom_syniverse_channels",
+	}).RequiresReplaceNestedAttributes()
+
+	providerCustomSyniverseChannelsNameDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The name you want to use for the Syniverse Channels provider.",
+	)
+
+	providerCustomSyniverseChannelsAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The secret key of the Syniverse account.",
+	).RequiresReplace()
+
+	providerCustomSyniverseChannelsSelectedChannelNameDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The name of the channel defined in the Syniverse account to use for sending notifications.  Only one channel per Syniverse Channels sender can be selected.",
+	)
+
+	providerCustomSyniverseChannelsChannelDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A set of objects that describe the channels defined in the Syniverse account.  Returned when the Syniverse Channels sender is created.",
+	)
+
+	providerCustomSyniverseChannelsDeliveryConfigurationsExistDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A boolean that specifies whether your Syniverse account has a delivery configuration (webhook) defined for your PingOne environment.",
+	)
+
+	providerCustomSyniverseChannelsTopicSubscriptionDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A single object that describes the topic subscription for the Syniverse Channels sender.",
+	)
 
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
@@ -852,6 +948,7 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 						path.MatchRelative().AtParent().AtName("provider_custom"),
 						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
 						path.MatchRelative().AtParent().AtName("provider_custom_syniverse"),
+						path.MatchRelative().AtParent().AtName("provider_custom_syniverse_channels"),
 					),
 				},
 			},
@@ -1011,6 +1108,7 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 						path.MatchRelative().AtParent().AtName("provider_custom"),
 						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
 						path.MatchRelative().AtParent().AtName("provider_custom_syniverse"),
+						path.MatchRelative().AtParent().AtName("provider_custom_syniverse_channels"),
 					),
 				},
 			},
@@ -1152,6 +1250,141 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 						path.MatchRelative().AtParent().AtName("provider_custom"),
 						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
 						path.MatchRelative().AtParent().AtName("provider_custom_syniverse"),
+						path.MatchRelative().AtParent().AtName("provider_custom_syniverse_channels"),
+					),
+				},
+			},
+
+			"provider_custom_syniverse_channels": schema.SingleNestedAttribute{
+				Description:         providerCustomSyniverseChannelsDescription.Description,
+				MarkdownDescription: providerCustomSyniverseChannelsDescription.MarkdownDescription,
+				Optional:            true,
+
+				Attributes: map[string]schema.Attribute{
+					"name": schema.StringAttribute{
+						Description:         providerCustomSyniverseChannelsNameDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsNameDescription.MarkdownDescription,
+						Required:            true,
+					},
+
+					"auth_token": schema.StringAttribute{
+						Description:         providerCustomSyniverseChannelsAuthTokenDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsAuthTokenDescription.MarkdownDescription,
+						Required:            true,
+						Sensitive:           true,
+
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.RequiresReplace(),
+						},
+					},
+
+					"selected_channel_name": schema.StringAttribute{
+						Description:         providerCustomSyniverseChannelsSelectedChannelNameDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsSelectedChannelNameDescription.MarkdownDescription,
+						Required:            true,
+					},
+
+					"channels": schema.SetNestedAttribute{
+						Description:         providerCustomSyniverseChannelsChannelDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsChannelDescription.MarkdownDescription,
+						Computed:            true,
+
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"available": schema.BoolAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the channel is still available in the Syniverse account.").Description,
+									Computed:    true,
+								},
+
+								"capabilities": schema.SetAttribute{
+									Description:         providerCustomNumbersCapabilitiesDescription.Description,
+									MarkdownDescription: providerCustomNumbersCapabilitiesDescription.MarkdownDescription,
+									Computed:            true,
+
+									ElementType: types.StringType,
+								},
+
+								"created_at": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the time the channel was created.").Description,
+									Computed:    true,
+								},
+
+								"id": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("The Syniverse ID for the channel.").Description,
+									Computed:    true,
+								},
+
+								"name": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("The name of the channel.").Description,
+									Computed:    true,
+								},
+
+								"priority": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("The priority set for the channel in the Syniverse account.").Description,
+									Computed:    true,
+								},
+
+								"selected": schema.BoolAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the channel is selected by the admin for sending messages.  Only one channel per Syniverse Channels sender can be selected.").Description,
+									Computed:    true,
+								},
+							},
+						},
+					},
+
+					"delivery_configurations_exist": schema.BoolAttribute{
+						Description:         providerCustomSyniverseChannelsDeliveryConfigurationsExistDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsDeliveryConfigurationsExistDescription.MarkdownDescription,
+						Computed:            true,
+					},
+
+					"sms_topic_subscription": schema.SingleNestedAttribute{
+						Description:         providerCustomSyniverseChannelsTopicSubscriptionDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsTopicSubscriptionDescription.MarkdownDescription,
+						Computed:            true,
+
+						Attributes: map[string]schema.Attribute{
+							"subscribed": schema.BoolAttribute{
+								Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the webhook includes a subscription for the topic.").Description,
+								Computed:    true,
+							},
+
+							"start_date_str": schema.StringAttribute{
+								Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the start date of the subscription.").Description,
+								Computed:    true,
+							},
+						},
+					},
+
+					"voice_topic_subscription": schema.SingleNestedAttribute{
+						Description:         providerCustomSyniverseChannelsTopicSubscriptionDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsTopicSubscriptionDescription.MarkdownDescription,
+						Computed:            true,
+
+						Attributes: map[string]schema.Attribute{
+							"subscribed": schema.BoolAttribute{
+								Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the webhook includes a subscription for the topic.").Description,
+								Computed:    true,
+							},
+
+							"start_date_str": schema.StringAttribute{
+								Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the start date of the subscription.").Description,
+								Computed:    true,
+							},
+						},
+					},
+				},
+
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifierinternal.RequiresReplaceIfExistenceChanges(),
+				},
+
+				Validators: []validator.Object{
+					objectvalidator.ExactlyOneOf(
+						path.MatchRelative().AtParent().AtName("provider_custom"),
+						path.MatchRelative().AtParent().AtName("provider_custom_twilio"),
+						path.MatchRelative().AtParent().AtName("provider_custom_syniverse"),
+						path.MatchRelative().AtParent().AtName("provider_custom_syniverse_channels"),
 					),
 				},
 			},
@@ -1245,7 +1478,7 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 	}
 
 	// Build the model for the API
-	phoneDeliverySettings, d := plan.expand(ctx, nil)
+	phoneDeliverySettings, d := plan.expand(ctx, nil, nil)
 	resp.Diagnostics.Append(d...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -1270,21 +1503,60 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 	}
 
 	// If twilio or syniverse, then a numbers set will be returned from the services API calls.  We need to merge with configured numbers set.
+	// If Syniverse Channels, a channels set will be returned from the create response, against which the configured channel selection is applied.
 	var response *management.NotificationsSettingsPhoneDeliverySettings
 
 	if !plan.ProviderCustomTwilio.IsNull() && !plan.ProviderCustomTwilio.IsUnknown() ||
-		!plan.ProviderCustomSyniverse.IsNull() && !plan.ProviderCustomSyniverse.IsUnknown() {
+		!plan.ProviderCustomSyniverse.IsNull() && !plan.ProviderCustomSyniverse.IsUnknown() ||
+		!plan.ProviderCustomSyniverseChannels.IsNull() && !plan.ProviderCustomSyniverseChannels.IsUnknown() {
 
-		phoneDeliverySettingsId, numbers, d := parsePhoneDeliverySettingsNumbers(createResponse)
-		resp.Diagnostics.Append(d...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
+		var phoneDeliverySettingsId string
+		var numbers []management.NotificationsSettingsPhoneDeliverySettingsCustomNumbers
+		var serviceChannels []management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel
+		var phoneDeliverySettingsUpdate *management.NotificationsSettingsPhoneDeliverySettings
+		var d diag.Diagnostics
 
-		phoneDeliverySettingsUpdate, d := plan.expand(ctx, numbers)
-		resp.Diagnostics.Append(d...)
-		if resp.Diagnostics.HasError() {
-			return
+		if !plan.ProviderCustomSyniverseChannels.IsNull() && !plan.ProviderCustomSyniverseChannels.IsUnknown() {
+			phoneDeliverySettingsId, serviceChannels, d = parsePhoneDeliverySettingsChannels(createResponse)
+			resp.Diagnostics.Append(d...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+
+			phoneDeliverySettingsUpdate, d = plan.expand(ctx, nil, serviceChannels)
+			resp.Diagnostics.Append(d...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+
+			// Override the server-owned fields (required in the PUT body) with
+			// the fresh values from the create response, in case the values
+			// echoed from state are stale or absent.
+			if createResponseVariant := createResponse.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels; createResponseVariant != nil {
+				if createResponseVariant.HasDeliveryConfigurationsExist() {
+					phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels.SetDeliveryConfigurationsExist(createResponseVariant.GetDeliveryConfigurationsExist())
+				}
+
+				if createResponseVariant.HasSmsTopicSubscription() {
+					phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels.SetSmsTopicSubscription(createResponseVariant.GetSmsTopicSubscription())
+				}
+
+				if createResponseVariant.HasVoiceTopicSubscription() {
+					phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels.SetVoiceTopicSubscription(createResponseVariant.GetVoiceTopicSubscription())
+				}
+			}
+		} else {
+			phoneDeliverySettingsId, numbers, d = parsePhoneDeliverySettingsNumbers(createResponse)
+			resp.Diagnostics.Append(d...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+
+			phoneDeliverySettingsUpdate, d = plan.expand(ctx, numbers, nil)
+			resp.Diagnostics.Append(d...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
 		}
 
 		resp.Diagnostics.Append(legacysdk.ParseResponse(
@@ -1376,8 +1648,46 @@ func (r *PhoneDeliverySettingsResource) Update(ctx context.Context, req resource
 		return
 	}
 
+	// For Syniverse Channels updates, the full channels array (as last known in
+	// state) must be re-sent with the new selection applied.  Channels are
+	// sourced from prior state, not plan, because computed values inside a
+	// changed optional object are not reliably carried into the plan.
+	var serviceChannels []management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel
+
+	if !plan.ProviderCustomSyniverseChannels.IsNull() && !plan.ProviderCustomSyniverseChannels.IsUnknown() {
+		var priorState PhoneDeliverySettingsResourceModel
+		resp.Diagnostics.Append(req.State.Get(ctx, &priorState)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		var priorProviderPlan *PhoneDeliverySettingsProviderCustomSyniverseChannelsResourceModel
+		resp.Diagnostics.Append(priorState.ProviderCustomSyniverseChannels.As(ctx, &priorProviderPlan, basetypes.ObjectAsOptions{
+			UnhandledNullAsEmpty:    false,
+			UnhandledUnknownAsEmpty: false,
+		})...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		if priorProviderPlan != nil {
+			var channelsPlan []PhoneDeliverySettingsProviderCustomSyniverseChannelResourceModel
+			resp.Diagnostics.Append(priorProviderPlan.Channels.ElementsAs(ctx, &channelsPlan, false)...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+
+			var d diag.Diagnostics
+			serviceChannels, d = phoneDeliverySettingsExpandSyniverseChannels(ctx, channelsPlan)
+			resp.Diagnostics.Append(d...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+		}
+	}
+
 	// Build the model for the API
-	phoneDeliverySettings, d := plan.expand(ctx, nil)
+	phoneDeliverySettings, d := plan.expand(ctx, nil, serviceChannels)
 	resp.Diagnostics.Append(d...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -1497,12 +1807,13 @@ func phoneDeliverySettingsCreateUpdateCustomErrorHandler(_ *http.Response, p1Err
 	return diags
 }
 
-func (p *PhoneDeliverySettingsResourceModel) expand(ctx context.Context, serviceNumbers []management.NotificationsSettingsPhoneDeliverySettingsCustomNumbers) (*management.NotificationsSettingsPhoneDeliverySettings, diag.Diagnostics) {
+func (p *PhoneDeliverySettingsResourceModel) expand(ctx context.Context, serviceNumbers []management.NotificationsSettingsPhoneDeliverySettingsCustomNumbers, serviceChannels []management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel) (*management.NotificationsSettingsPhoneDeliverySettings, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	data := management.NotificationsSettingsPhoneDeliverySettings{
-		NotificationsSettingsPhoneDeliverySettingsCustom:          nil,
-		NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse: nil,
+		NotificationsSettingsPhoneDeliverySettingsCustom:            nil,
+		NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse:   nil,
+		NotificationsSettingsPhoneDeliverySettingsSyniverseChannels: nil,
 	}
 
 	if !p.ProviderCustom.IsNull() && !p.ProviderCustom.IsUnknown() {
@@ -1759,6 +2070,79 @@ func (p *PhoneDeliverySettingsResourceModel) expand(ctx context.Context, service
 		data.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse = providerData
 	}
 
+	if !p.ProviderCustomSyniverseChannels.IsNull() && !p.ProviderCustomSyniverseChannels.IsUnknown() {
+		var providerPlan PhoneDeliverySettingsProviderCustomSyniverseChannelsResourceModel
+		diags.Append(p.ProviderCustomSyniverseChannels.As(ctx, &providerPlan, basetypes.ObjectAsOptions{
+			UnhandledNullAsEmpty:    false,
+			UnhandledUnknownAsEmpty: false,
+		})...)
+		if diags.HasError() {
+			return nil, diags
+		}
+
+		providerData := management.NewNotificationsSettingsPhoneDeliverySettingsSyniverseChannels(
+			management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_SYNIVERSE_CHANNELS,
+			providerPlan.Name.ValueString(),
+			providerPlan.AuthToken.ValueString(),
+		)
+
+		// On create phase 1, serviceChannels is empty — the channels are not
+		// yet known (they are returned in the create response), so the
+		// channels attribute is omitted.  On create phase 2 and on update,
+		// the selection is applied against the known channel list.
+		if len(serviceChannels) > 0 {
+			channels, d := phoneDeliverySettingsSyniverseChannelsWithSelection(serviceChannels, providerPlan.SelectedChannelName.ValueString())
+			diags.Append(d...)
+			if diags.HasError() {
+				return nil, diags
+			}
+
+			providerData.SetChannels(channels)
+		}
+
+		// deliveryConfigurationsExist and the topic subscriptions are
+		// server-owned (documented Immutable) but required in the PUT body —
+		// echo the last known values from state when present (update path).
+		// On create phase 2 these are overridden with the fresh values from
+		// the create response.
+		if !providerPlan.DeliveryConfigurationsExist.IsNull() && !providerPlan.DeliveryConfigurationsExist.IsUnknown() {
+			providerData.SetDeliveryConfigurationsExist(providerPlan.DeliveryConfigurationsExist.ValueBool())
+		}
+
+		for _, topicSubscriptionPair := range []struct {
+			plan types.Object
+			set  func(management.NotificationsSettingsPhoneDeliverySettingsSyniverseTopicSubscription)
+		}{
+			{plan: providerPlan.SmsTopicSubscription, set: providerData.SetSmsTopicSubscription},
+			{plan: providerPlan.VoiceTopicSubscription, set: providerData.SetVoiceTopicSubscription},
+		} {
+			if topicSubscriptionPair.plan.IsNull() || topicSubscriptionPair.plan.IsUnknown() {
+				continue
+			}
+
+			var topicSubscriptionPlan PhoneDeliverySettingsProviderCustomSyniverseTopicSubscriptionResourceModel
+			diags.Append(topicSubscriptionPair.plan.As(ctx, &topicSubscriptionPlan, basetypes.ObjectAsOptions{
+				UnhandledNullAsEmpty:    false,
+				UnhandledUnknownAsEmpty: false,
+			})...)
+			if diags.HasError() {
+				return nil, diags
+			}
+
+			topicSubscriptionPair.set(*management.NewNotificationsSettingsPhoneDeliverySettingsSyniverseTopicSubscription(
+				topicSubscriptionPlan.Subscribed.ValueBool(),
+				topicSubscriptionPlan.StartDateStr.ValueString(),
+			))
+		}
+
+		// Set the ID if it exists (for updates)
+		if !p.Id.IsNull() && !p.Id.IsUnknown() {
+			providerData.SetId(p.Id.ValueString())
+		}
+
+		data.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels = providerData
+	}
+
 	return &data, diags
 }
 
@@ -1776,6 +2160,118 @@ func parsePhoneDeliverySettingsNumbers(apiObject *management.NotificationsSettin
 	}
 
 	return apiObjectInstance.GetId(), apiObjectInstance.GetNumbers(), diags
+}
+
+func parsePhoneDeliverySettingsChannels(apiObject *management.NotificationsSettingsPhoneDeliverySettings) (string, []management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	apiObjectInstance := apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels
+
+	if apiObjectInstance == nil {
+		diags.AddError(
+			"Invalid phone delivery settings API response",
+			"Syniverse Channels phone delivery settings must present in the API response.  Please raise this as an issue with the provider maintainers.",
+		)
+		return "", nil, diags
+	}
+
+	return apiObjectInstance.GetId(), apiObjectInstance.GetChannels(), diags
+}
+
+// phoneDeliverySettingsSyniverseChannelsWithSelection applies the configured
+// channel selection to the Syniverse Channels service channel list, returning
+// the full array ready to be sent in the update request.  Exactly one channel
+// (the one whose name matches selectedChannelName) is marked selected.
+func phoneDeliverySettingsSyniverseChannelsWithSelection(serviceChannels []management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel, selectedChannelName string) ([]management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	channels := make([]management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel, 0, len(serviceChannels))
+
+	found := false
+
+	for _, channel := range serviceChannels {
+		c := channel
+
+		c.SetSelected(c.GetName() == selectedChannelName)
+
+		if c.GetSelected() {
+			found = true
+		}
+
+		channels = append(channels, c)
+	}
+
+	if !found {
+		available := make([]string, 0, len(serviceChannels))
+		for _, c := range serviceChannels {
+			available = append(available, c.GetName())
+		}
+
+		diags.AddError(
+			"Invalid selected_channel_name",
+			fmt.Sprintf("The selected_channel_name %q does not match any channel defined in the Syniverse account.  Available channels: %s.  Please set selected_channel_name to one of the available channels and retry.", selectedChannelName, strings.Join(available, ", ")),
+		)
+		return nil, diags
+	}
+
+	return channels, diags
+}
+
+func phoneDeliverySettingsExpandSyniverseChannels(ctx context.Context, channelsPlan []PhoneDeliverySettingsProviderCustomSyniverseChannelResourceModel) ([]management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	channels := make([]management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel, 0)
+
+	for _, channelPlan := range channelsPlan {
+
+		createdAt := time.Time{}
+		if !channelPlan.CreatedAt.IsNull() && !channelPlan.CreatedAt.IsUnknown() {
+			parsed, err := time.Parse(time.RFC3339, channelPlan.CreatedAt.ValueString())
+			if err != nil {
+				diags.AddError(
+					"Invalid channel created_at value in state",
+					fmt.Sprintf("The channel created_at value %q could not be parsed as an RFC3339 timestamp.  Please raise this as an issue with the provider maintainers.", channelPlan.CreatedAt.ValueString()),
+				)
+				return nil, diags
+			}
+			createdAt = parsed
+		}
+
+		channel := management.NewNotificationsSettingsPhoneDeliverySettingsSyniverseChannel(
+			channelPlan.Id.ValueString(),
+			channelPlan.Name.ValueString(),
+			channelPlan.Priority.ValueString(),
+			channelPlan.Available.ValueBool(),
+			createdAt,
+			channelPlan.Selected.ValueBool(),
+		)
+
+		if !channelPlan.Capabilities.IsNull() && !channelPlan.Capabilities.IsUnknown() {
+			var capabilitiesPlan []types.String
+			diags.Append(channelPlan.Capabilities.ElementsAs(ctx, &capabilitiesPlan, false)...)
+			if diags.HasError() {
+				return nil, diags
+			}
+
+			capabilitiesPlanStr, d := framework.TFTypeStringSliceToStringSlice(capabilitiesPlan, path.Root("provider_custom_syniverse_channels").AtName("channels").AtName("capabilities"))
+			diags.Append(d...)
+			if diags.HasError() {
+				return nil, diags
+			}
+
+			capabilities := make([]management.EnumNotificationsSettingsPhoneDeliverySettingsCustomNumbersCapability, 0)
+
+			for _, v := range capabilitiesPlanStr {
+				capabilities = append(capabilities, management.EnumNotificationsSettingsPhoneDeliverySettingsCustomNumbersCapability(v))
+			}
+
+			channel.SetCapabilities(capabilities)
+		}
+
+		channels = append(channels, *channel)
+	}
+
+	return channels, diags
 }
 
 func phoneDeliverySettingsExpandNumbers(ctx context.Context, numbersPlan []PhoneDeliverySettingsProviderCustomNumbersResourceModel) ([]management.NotificationsSettingsPhoneDeliverySettingsCustomNumbers, diag.Diagnostics) {
@@ -1875,6 +2371,16 @@ func (p *PhoneDeliverySettingsResourceModel) toState(ctx context.Context, apiObj
 		}
 	}
 
+	if v := apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels; v != nil {
+		apiObjectCommon = management.NotificationsSettingsPhoneDeliverySettingsCommon{
+			Id:          v.Id,
+			Environment: v.Environment,
+			Provider:    v.Provider,
+			CreatedAt:   v.CreatedAt,
+			UpdatedAt:   v.UpdatedAt,
+		}
+	}
+
 	p.Id = framework.PingOneResourceIDOkToTF(apiObjectCommon.GetIdOk())
 	p.EnvironmentId = framework.PingOneResourceIDToTF(*apiObjectCommon.GetEnvironment().Id)
 	p.ProviderType = framework.EnumOkToTF(apiObjectCommon.GetProviderOk())
@@ -1929,6 +2435,22 @@ func (p *PhoneDeliverySettingsResourceModel) toState(ctx context.Context, apiObj
 		diags.Append(d...)
 	} else {
 		p.ProviderCustomSyniverse = types.ObjectNull(syniverseTFObjectTypes)
+	}
+
+	if p.ProviderType.Equal(types.StringValue(string(management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_SYNIVERSE_CHANNELS))) {
+		var providerPlan *PhoneDeliverySettingsProviderCustomSyniverseChannelsResourceModel
+		diags.Append(p.ProviderCustomSyniverseChannels.As(ctx, &providerPlan, basetypes.ObjectAsOptions{
+			UnhandledNullAsEmpty:    false,
+			UnhandledUnknownAsEmpty: false,
+		})...)
+		if diags.HasError() {
+			return diags
+		}
+
+		p.ProviderCustomSyniverseChannels, d = toStatePhoneDeliverySettingsProviderCustomSyniverseChannels(ctx, providerPlan, apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels)
+		diags.Append(d...)
+	} else {
+		p.ProviderCustomSyniverseChannels = types.ObjectNull(syniverseChannelsTFObjectTypes)
 	}
 
 	return diags
@@ -2160,6 +2682,103 @@ func toStatePhoneDeliverySettingsProviderCustomSyniverse(ctx context.Context, pl
 	diags.Append(d...)
 
 	return objValue, diags
+}
+
+func toStatePhoneDeliverySettingsProviderCustomSyniverseChannels(ctx context.Context, planData *PhoneDeliverySettingsProviderCustomSyniverseChannelsResourceModel, apiObject *management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels) (basetypes.ObjectValue, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if apiObject == nil || apiObject.GetId() == "" {
+		return types.ObjectNull(syniverseChannelsTFObjectTypes), diags
+	}
+
+	channels, channelsOk := apiObject.GetChannelsOk()
+
+	objMap := map[string]attr.Value{
+		"name":                          framework.StringOkToTF(apiObject.GetNameOk()),
+		"auth_token":                    types.StringNull(),
+		"selected_channel_name":         phoneDeliverySettingsSyniverseSelectedChannelNameOkToTF(channels, channelsOk),
+		"channels":                      phoneDeliverySettingsSyniverseChannelsOkToTF(channels, channelsOk),
+		"delivery_configurations_exist": framework.BoolOkToTF(apiObject.GetDeliveryConfigurationsExistOk()),
+		"sms_topic_subscription":        toStatePhoneDeliverySettingsSyniverseTopicSubscriptionOkToTF(apiObject.GetSmsTopicSubscriptionOk()),
+		"voice_topic_subscription":      toStatePhoneDeliverySettingsSyniverseTopicSubscriptionOkToTF(apiObject.GetVoiceTopicSubscriptionOk()),
+	}
+
+	if planData != nil {
+		objMap["auth_token"] = planData.AuthToken
+	}
+
+	objValue, d := types.ObjectValue(syniverseChannelsTFObjectTypes, objMap)
+	diags.Append(d...)
+
+	return objValue, diags
+}
+
+func phoneDeliverySettingsSyniverseSelectedChannelNameOkToTF(apiObject []management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel, ok bool) types.String {
+	if !ok || len(apiObject) == 0 {
+		return types.StringNull()
+	}
+
+	for _, v := range apiObject {
+		if v.GetSelected() {
+			return framework.StringToTF(v.GetName())
+		}
+	}
+
+	return types.StringNull()
+}
+
+func phoneDeliverySettingsSyniverseChannelsOkToTF(apiObject []management.NotificationsSettingsPhoneDeliverySettingsSyniverseChannel, ok bool) basetypes.SetValue {
+	tfObjType := types.ObjectType{AttrTypes: syniverseChannelTFObjectTypes}
+
+	if !ok || len(apiObject) == 0 {
+		return types.SetNull(tfObjType)
+	}
+
+	flattenedChannelsList := []attr.Value{}
+	for _, v := range apiObject {
+
+		objMap := map[string]attr.Value{
+			"id":           framework.StringToTF(v.GetId()),
+			"name":         framework.StringToTF(v.GetName()),
+			"priority":     framework.StringToTF(v.GetPriority()),
+			"capabilities": framework.EnumSetOkToTF(v.GetCapabilitiesOk()),
+			"available":    framework.BoolOkToTF(v.GetAvailableOk()),
+			"created_at":   framework.StringToTF(v.GetCreatedAt().Format(time.RFC3339)),
+			"selected":     framework.BoolOkToTF(v.GetSelectedOk()),
+		}
+
+		flattenedChannelObj, d := types.ObjectValue(syniverseChannelTFObjectTypes, objMap)
+		if d.HasError() {
+			return types.SetNull(tfObjType)
+		}
+
+		flattenedChannelsList = append(flattenedChannelsList, flattenedChannelObj)
+	}
+
+	returnVarChannels, d := types.SetValue(tfObjType, flattenedChannelsList)
+	if d.HasError() {
+		return types.SetNull(tfObjType)
+	}
+
+	return returnVarChannels
+}
+
+func toStatePhoneDeliverySettingsSyniverseTopicSubscriptionOkToTF(apiObject *management.NotificationsSettingsPhoneDeliverySettingsSyniverseTopicSubscription, ok bool) basetypes.ObjectValue {
+	if !ok || apiObject == nil {
+		return types.ObjectNull(syniverseTopicSubscriptionTFObjectTypes)
+	}
+
+	objMap := map[string]attr.Value{
+		"subscribed":     framework.BoolOkToTF(apiObject.GetSubscribedOk()),
+		"start_date_str": framework.StringToTF(apiObject.GetStartDateStr()),
+	}
+
+	objValue, d := types.ObjectValue(syniverseTopicSubscriptionTFObjectTypes, objMap)
+	if d.HasError() {
+		return types.ObjectNull(syniverseTopicSubscriptionTFObjectTypes)
+	}
+
+	return objValue
 }
 
 func phoneDeliverySettingsTwilioSyniverseNumbersOkToTF(apiObject []management.NotificationsSettingsPhoneDeliverySettingsCustomNumbers, ok bool) (basetypes.SetValue, diag.Diagnostics) {
