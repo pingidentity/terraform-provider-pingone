@@ -426,3 +426,6 @@ require (
 	mvdan.cc/gofumpt v0.9.2 // indirect
 	mvdan.cc/unparam v0.0.0-20251027182757-5beb8c8f8f15 // indirect
 )
+
+// TEMPORARY local replace for CDI-1588 Twilio Messaging Service work — do not commit
+replace github.com/pingidentity/pingone-go-sdk-legacy/management => /Users/wesleymccollam/projects/devops/dev/pingone-go-sdk-v2/scratch/worktrees/pingone_phone_delivery_settings-TwilioMessagingServiceSupport/management
