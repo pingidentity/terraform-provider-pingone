@@ -6,6 +6,11 @@ resource "pingone_davinci_connector_instance" "pingOneVerifyConnector" {
   }
   name = "My awesome pingOneVerifyConnector"
   property {
+    name  = "applicationReturnToUrl"
+    type  = "string"
+    value = var.pingoneverifyconnector_property_application_return_to_url
+  }
+  property {
     name  = "aspectHeight"
     type  = "number"
     value = var.pingoneverifyconnector_property_aspect_height
@@ -159,6 +164,11 @@ resource "pingone_davinci_connector_instance" "pingOneVerifyConnector" {
     name  = "userId"
     type  = "string"
     value = var.pingoneverifyconnector_property_user_id
+  }
+  property {
+    name  = "verificationMode"
+    type  = "string"
+    value = var.pingoneverifyconnector_property_verification_mode
   }
   property {
     name  = "verifiedType"

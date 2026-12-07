@@ -1,0 +1,3 @@
+```release-note:note
+bump `github.com/pingidentity/pingone-go-sdk-legacy/management` v0.84.0 => v0.86.0
+```
