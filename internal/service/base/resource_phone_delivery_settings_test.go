@@ -309,6 +309,10 @@ func TestAccPhoneDeliverySettings_Custom_SyniverseChannels(t *testing.T) {
 	syniverseChannelsAuthToken := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_AUTH_TOKEN")
 	senderName := resourceName + "-sender"
 	selectedChannelName := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_CHANNEL_NAME")
+	alternateChannelName := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_ALT_CHANNEL_NAME")
+	if alternateChannelName == "" {
+		alternateChannelName = "Voice Channel"
+	}
 
 	check := resource.ComposeTestCheckFunc(
 		resource.TestMatchResourceAttr(resourceFullName, "id", verify.P1ResourceIDRegexpFullString),
@@ -344,6 +348,16 @@ func TestAccPhoneDeliverySettings_Custom_SyniverseChannels(t *testing.T) {
 			{
 				Config: testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, syniverseChannelsAuthToken, selectedChannelName),
 				Check:  check,
+			},
+			{
+				Config: testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, syniverseChannelsAuthToken, alternateChannelName),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceFullName, "provider_custom_syniverse_channels.selected_channel_name", alternateChannelName),
+					resource.TestCheckTypeSetElemNestedAttrs(resourceFullName, "provider_custom_syniverse_channels.channels.*", map[string]string{
+						"name":     alternateChannelName,
+						"selected": "true",
+					}),
+				),
 			},
 			{
 				ResourceName: resourceFullName,

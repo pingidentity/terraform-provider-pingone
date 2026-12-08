@@ -1,3 +1,15 @@
 ```release-note:enhancement
-`resource/pingone_phone_delivery_settings` + `data-source/pingone_phone_delivery_settings`: Added a `provider_custom_syniverse_channels` configuration block to support Syniverse Channels phone delivery providers, including channel selection via `selected_channel_name`.
+resource/pingone_phone_delivery_settings: Added a `provider_custom_syniverse_channels` configuration block to support Syniverse Channels phone delivery providers, including channel selection via `selected_channel_name`.
+```
+
+```release-note:enhancement
+`data-source/pingone_phone_delivery_settings`: Added a `provider_custom_syniverse_channels` block exposing Syniverse Channels sender and channel information.
+```
+
+```release-note:enhancement
+`data-source/pingone_phone_delivery_settings_list`: Added Syniverse Channels sender IDs to the returned IDs.
+```
+
+```release-note:note
+bump `github.com/pingidentity/pingone-go-sdk-legacy/management` v0.86.0 => v0.87.0
 ```

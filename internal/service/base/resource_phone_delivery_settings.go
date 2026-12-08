@@ -1285,7 +1285,8 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 					},
 
 					"channels": schema.SetNestedAttribute{
-						Description:         providerCustomSyniverseChannelsChannelDescription.Description,
+						Description: providerCustomSyniverseChannelsChannelDescription.Description,
+
 						MarkdownDescription: providerCustomSyniverseChannelsChannelDescription.MarkdownDescription,
 						Computed:            true,
 
@@ -1531,9 +1532,8 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 				return
 			}
 
-			// plan.Id is unknown after the initial create call.  Include the id returned
-			// by the API in the follow-up PUT body so the API treats this as an update
-			// to the newly-created resource rather than a same-name create.
+			// The update API requires the sender id in the request body.  plan.Id is
+			// still unknown at this stage, so use the id returned by the create API.
 			phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels.SetId(phoneDeliverySettingsId)
 
 			// Override the server-owned fields (required in the PUT body) with
@@ -2189,8 +2189,10 @@ func parsePhoneDeliverySettingsChannels(apiObject *management.NotificationsSetti
 }
 
 // deleteSyniverseChannelsOnFailedCreate reverts the initial create POST when
-// the follow-up channel-selection PUT cannot be completed.  Without this, a
-// failed create leaves an orphan sender that blocks retrying the same name.
+// the follow-up channel-selection PUT cannot be completed.  Channel names are
+// only returned by that POST, so an invalid selected_channel_name is detected
+// after the sender exists.  Without cleanup, the sender is left untracked in
+// Terraform state and blocks retrying the same name.
 func (r *PhoneDeliverySettingsResource) deleteSyniverseChannelsOnFailedCreate(ctx context.Context, environmentId string, phoneDeliverySettingsId string, diags *diag.Diagnostics) {
 	if phoneDeliverySettingsId == "" {
 		return
