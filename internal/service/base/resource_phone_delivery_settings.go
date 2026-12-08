@@ -1521,14 +1521,12 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 			phoneDeliverySettingsId, serviceChannels, d = parsePhoneDeliverySettingsChannels(createResponse)
 			resp.Diagnostics.Append(d...)
 			if resp.Diagnostics.HasError() {
-				r.deleteSyniverseChannelsOnFailedCreate(ctx, plan.EnvironmentId.ValueString(), phoneDeliverySettingsId, &resp.Diagnostics)
 				return
 			}
 
 			phoneDeliverySettingsUpdate, d = plan.expand(ctx, nil, serviceChannels)
 			resp.Diagnostics.Append(d...)
 			if resp.Diagnostics.HasError() {
-				r.deleteSyniverseChannelsOnFailedCreate(ctx, plan.EnvironmentId.ValueString(), phoneDeliverySettingsId, &resp.Diagnostics)
 				return
 			}
 
@@ -1536,22 +1534,6 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 			// still unknown at this stage, so use the id returned by the create API.
 			phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels.SetId(phoneDeliverySettingsId)
 
-			// Override the server-owned fields (required in the PUT body) with
-			// the fresh values from the create response, in case the values
-			// echoed from state are stale or absent.
-			if createResponseVariant := createResponse.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels; createResponseVariant != nil {
-				if createResponseVariant.HasDeliveryConfigurationsExist() {
-					phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels.SetDeliveryConfigurationsExist(createResponseVariant.GetDeliveryConfigurationsExist())
-				}
-
-				if createResponseVariant.HasSmsTopicSubscription() {
-					phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels.SetSmsTopicSubscription(createResponseVariant.GetSmsTopicSubscription())
-				}
-
-				if createResponseVariant.HasVoiceTopicSubscription() {
-					phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels.SetVoiceTopicSubscription(createResponseVariant.GetVoiceTopicSubscription())
-				}
-			}
 		} else {
 			phoneDeliverySettingsId, numbers, d = parsePhoneDeliverySettingsNumbers(createResponse)
 			resp.Diagnostics.Append(d...)
@@ -1579,9 +1561,6 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 			&response,
 		)...)
 		if resp.Diagnostics.HasError() {
-			if !plan.ProviderCustomSyniverseChannels.IsNull() && !plan.ProviderCustomSyniverseChannels.IsUnknown() {
-				r.deleteSyniverseChannelsOnFailedCreate(ctx, plan.EnvironmentId.ValueString(), phoneDeliverySettingsId, &resp.Diagnostics)
-			}
 			return
 		}
 
@@ -2110,41 +2089,6 @@ func (p *PhoneDeliverySettingsResourceModel) expand(ctx context.Context, service
 			providerData.SetChannels(channels)
 		}
 
-		// deliveryConfigurationsExist and the topic subscriptions are
-		// server-owned (documented Immutable) but required in the PUT body —
-		// echo the last known values from state when present (update path).
-		// On create phase 2 these are overridden with the fresh values from
-		// the create response.
-		if !providerPlan.DeliveryConfigurationsExist.IsNull() && !providerPlan.DeliveryConfigurationsExist.IsUnknown() {
-			providerData.SetDeliveryConfigurationsExist(providerPlan.DeliveryConfigurationsExist.ValueBool())
-		}
-
-		for _, topicSubscriptionPair := range []struct {
-			plan types.Object
-			set  func(management.NotificationsSettingsPhoneDeliverySettingsSyniverseTopicSubscription)
-		}{
-			{plan: providerPlan.SmsTopicSubscription, set: providerData.SetSmsTopicSubscription},
-			{plan: providerPlan.VoiceTopicSubscription, set: providerData.SetVoiceTopicSubscription},
-		} {
-			if topicSubscriptionPair.plan.IsNull() || topicSubscriptionPair.plan.IsUnknown() {
-				continue
-			}
-
-			var topicSubscriptionPlan PhoneDeliverySettingsProviderCustomSyniverseTopicSubscriptionResourceModel
-			diags.Append(topicSubscriptionPair.plan.As(ctx, &topicSubscriptionPlan, basetypes.ObjectAsOptions{
-				UnhandledNullAsEmpty:    false,
-				UnhandledUnknownAsEmpty: false,
-			})...)
-			if diags.HasError() {
-				return nil, diags
-			}
-
-			topicSubscriptionPair.set(*management.NewNotificationsSettingsPhoneDeliverySettingsSyniverseTopicSubscription(
-				topicSubscriptionPlan.Subscribed.ValueBool(),
-				topicSubscriptionPlan.StartDateStr.ValueString(),
-			))
-		}
-
 		// Set the ID if it exists (for updates)
 		if !p.Id.IsNull() && !p.Id.IsUnknown() {
 			providerData.SetId(p.Id.ValueString())
@@ -2186,24 +2130,6 @@ func parsePhoneDeliverySettingsChannels(apiObject *management.NotificationsSetti
 	}
 
 	return apiObjectInstance.GetId(), apiObjectInstance.GetChannels(), diags
-}
-
-// deleteSyniverseChannelsOnFailedCreate reverts the initial create POST when
-// the follow-up channel-selection PUT cannot be completed.  Channel names are
-// only returned by that POST, so an invalid selected_channel_name is detected
-// after the sender exists.  Without cleanup, the sender is left untracked in
-// Terraform state and blocks retrying the same name.
-func (r *PhoneDeliverySettingsResource) deleteSyniverseChannelsOnFailedCreate(ctx context.Context, environmentId string, phoneDeliverySettingsId string, diags *diag.Diagnostics) {
-	if phoneDeliverySettingsId == "" {
-		return
-	}
-
-	if _, err := r.Client.ManagementAPIClient.PhoneDeliverySettingsApi.DeletePhoneDeliverySettings(ctx, environmentId, phoneDeliverySettingsId).Execute(); err != nil {
-		diags.AddWarning(
-			"Failed to clean up Syniverse Channels phone delivery settings",
-			fmt.Sprintf("The resource %q was created before the channel-selection update failed, but could not be deleted.  It may need to be removed manually.  Delete error: %s", phoneDeliverySettingsId, err),
-		)
-	}
 }
 
 // phoneDeliverySettingsSyniverseChannelsWithSelection applies the configured
