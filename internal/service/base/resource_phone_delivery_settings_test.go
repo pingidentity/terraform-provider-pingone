@@ -309,6 +309,10 @@ func TestAccPhoneDeliverySettings_Custom_TwilioMessagingService(t *testing.T) {
 	twilioSID := os.Getenv("PINGONE_TWILIO_SID")
 	twilioAuthToken := os.Getenv("PINGONE_TWILIO_AUTH_TOKEN")
 	messagingServiceId := os.Getenv("PINGONE_TWILIO_MESSAGING_SERVICE_ID")
+	alternateMessagingServiceId := os.Getenv("PINGONE_TWILIO_MESSAGING_SERVICE_ALT_ID")
+	if alternateMessagingServiceId == "" {
+		alternateMessagingServiceId = "MG0fea65a6453e95e74c378237ad515896"
+	}
 
 	name := resourceName
 
@@ -322,10 +326,7 @@ func TestAccPhoneDeliverySettings_Custom_TwilioMessagingService(t *testing.T) {
 		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_messaging_service.sid", twilioSID),
 		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_messaging_service.auth_token", twilioAuthToken),
 		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_messaging_service.name", name),
-		resource.TestCheckTypeSetElemNestedAttrs(resourceFullName, "provider_custom_twilio_messaging_service.selected_messaging_services.*", map[string]string{
-			"messaging_service_id": messagingServiceId,
-			"selected":             "true",
-		}),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_messaging_service.selected_messaging_service_id", messagingServiceId),
 		resource.TestCheckTypeSetElemNestedAttrs(resourceFullName, "provider_custom_twilio_messaging_service.messaging_services.*", map[string]string{
 			"messaging_service_id": messagingServiceId,
 			"selected":             "true",
@@ -349,6 +350,16 @@ func TestAccPhoneDeliverySettings_Custom_TwilioMessagingService(t *testing.T) {
 			{
 				Config: testAccPhoneDeliverySettingsConfig_Custom_TwilioMessagingService(environmentName, licenseID, resourceName, name, twilioSID, twilioAuthToken, messagingServiceId),
 				Check:  check,
+			},
+			{
+				Config: testAccPhoneDeliverySettingsConfig_Custom_TwilioMessagingService(environmentName, licenseID, resourceName, name, twilioSID, twilioAuthToken, alternateMessagingServiceId),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_messaging_service.selected_messaging_service_id", alternateMessagingServiceId),
+					resource.TestCheckTypeSetElemNestedAttrs(resourceFullName, "provider_custom_twilio_messaging_service.messaging_services.*", map[string]string{
+						"messaging_service_id": alternateMessagingServiceId,
+						"selected":             "true",
+					}),
+				),
 			},
 			{
 				ResourceName: resourceFullName,
@@ -887,11 +898,7 @@ resource "pingone_phone_delivery_settings" "%[3]s" {
     sid        = "%[5]s"
     auth_token = "%[6]s"
 
-    selected_messaging_services = [
-      {
-        messaging_service_id = "%[7]s"
-      }
-    ]
+    selected_messaging_service_id = "%[7]s"
   }
 }`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, name, twilioSID, twilioAuthToken, messagingServiceId)
 }

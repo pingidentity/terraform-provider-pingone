@@ -117,15 +117,16 @@ type PhoneDeliverySettingsProviderCustomSyniverseResourceModel struct {
 }
 
 type PhoneDeliverySettingsProviderCustomTwilioMessagingServiceResourceModel struct {
-	Name                      types.String `tfsdk:"name"`
-	Sid                       types.String `tfsdk:"sid"`
-	AuthToken                 types.String `tfsdk:"auth_token"`
-	SelectedMessagingServices types.Set    `tfsdk:"selected_messaging_services"`
-	MessagingServices         types.Set    `tfsdk:"messaging_services"`
+	Name                       types.String `tfsdk:"name"`
+	Sid                        types.String `tfsdk:"sid"`
+	AuthToken                  types.String `tfsdk:"auth_token"`
+	SelectedMessagingServiceId types.String `tfsdk:"selected_messaging_service_id"`
+	MessagingServices          types.Set    `tfsdk:"messaging_services"`
 }
 
 type PhoneDeliverySettingsMessagingServiceResourceModel struct {
 	MessagingServiceId types.String `tfsdk:"messaging_service_id"`
+	Name               types.String `tfsdk:"name"`
 	Selected           types.Bool   `tfsdk:"selected"`
 }
 
@@ -213,20 +214,13 @@ var (
 		"messaging_services": types.SetType{ElemType: types.ObjectType{
 			AttrTypes: messagingServiceTFObjectTypes,
 		}},
-		"selected_messaging_services": types.SetType{ElemType: types.ObjectType{
-			AttrTypes: messagingServiceSelectedTFObjectTypes,
-		}},
-		"sid": types.StringType,
+		"selected_messaging_service_id": types.StringType,
+		"sid":                           types.StringType,
 	}
 
 	messagingServiceTFObjectTypes = map[string]attr.Type{
 		"messaging_service_id": types.StringType,
 		"name":                 types.StringType,
-		"selected":             types.BoolType,
-	}
-
-	messagingServiceSelectedTFObjectTypes = map[string]attr.Type{
-		"messaging_service_id": types.StringType,
 		"selected":             types.BoolType,
 	}
 )
@@ -437,8 +431,8 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 		"The secret key of the Twilio account.",
 	).RequiresReplace()
 
-	providerCustomTwilioMessagingServiceSelectedServicesDescription := framework.SchemaAttributeDescriptionFromMarkdown(
-		"One or more objects that describe the messaging services to use for phone delivery.  Only one messaging service can be selected.",
+	providerCustomTwilioMessagingServiceSelectedServiceDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A string that specifies the ID of the messaging service in the Twilio account to use for phone delivery.  Exactly one messaging service must be selected.",
 	)
 
 	providerCustomTwilioMessagingServiceServicesDescription := framework.SchemaAttributeDescriptionFromMarkdown(
@@ -1280,29 +1274,10 @@ func (r *PhoneDeliverySettingsResource) Schema(ctx context.Context, req resource
 						},
 					},
 
-					"selected_messaging_services": schema.SetNestedAttribute{
-						Description: providerCustomTwilioMessagingServiceSelectedServicesDescription.Description,
-						Required:    true,
-
-						NestedObject: schema.NestedAttributeObject{
-							Attributes: map[string]schema.Attribute{
-								"messaging_service_id": schema.StringAttribute{
-									Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the ID of the messaging service in the Twilio account to use for phone delivery.").Description,
-									Required:    true,
-								},
-
-								"selected": schema.BoolAttribute{
-									Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the messaging service is selected for phone delivery.").Description,
-									Computed:    true,
-
-									Default: booldefault.StaticBool(true),
-								},
-							},
-						},
-
-						Validators: []validator.Set{
-							setvalidator.SizeBetween(1, 1),
-						},
+					"selected_messaging_service_id": schema.StringAttribute{
+						Description:         providerCustomTwilioMessagingServiceSelectedServiceDescription.Description,
+						MarkdownDescription: providerCustomTwilioMessagingServiceSelectedServiceDescription.MarkdownDescription,
+						Required:            true,
 					},
 
 					"sid": schema.StringAttribute{
@@ -1456,10 +1431,6 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 			return
 		}
 
-		// The ID is only set in the plan during updates; the second-phase PUT requires the resource ID in the body,
-		// otherwise the API treats the request as a create and fails with a uniqueness violation.
-		plan.Id = framework.PingOneResourceIDToTF(phoneDeliverySettingsId)
-
 		if !plan.ProviderCustomTwilioMessagingService.IsNull() && !plan.ProviderCustomTwilioMessagingService.IsUnknown() {
 			var messagingServicePlan *PhoneDeliverySettingsProviderCustomTwilioMessagingServiceResourceModel
 			diags := plan.ProviderCustomTwilioMessagingService.As(ctx, &messagingServicePlan, basetypes.ObjectAsOptions{
@@ -1471,7 +1442,7 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 				return
 			}
 
-			messagingServices, d = phoneDeliverySettingsMergeMessagingServiceSelection(messagingServicePlan, messagingServices)
+			messagingServices, d = phoneDeliverySettingsMergeMessagingServiceSelection(messagingServicePlan.SelectedMessagingServiceId.ValueString(), messagingServices)
 			resp.Diagnostics.Append(d...)
 			if resp.Diagnostics.HasError() {
 				return
@@ -1482,6 +1453,12 @@ func (r *PhoneDeliverySettingsResource) Create(ctx context.Context, req resource
 		resp.Diagnostics.Append(d...)
 		if resp.Diagnostics.HasError() {
 			return
+		}
+
+		// This provider's update model requires the resource ID in the PUT body.
+		// At this point it has just been returned by the create response, rather than being present in the plan.
+		if apiObject := phoneDeliverySettingsUpdate.NotificationsSettingsPhoneDeliverySettingsTwilioMessagingService; apiObject != nil {
+			apiObject.SetId(phoneDeliverySettingsId)
 		}
 
 		resp.Diagnostics.Append(legacysdk.ParseResponse(
@@ -1573,51 +1550,52 @@ func (r *PhoneDeliverySettingsResource) Update(ctx context.Context, req resource
 		return
 	}
 
-	// If twilio messaging service, then the current messaging services must be read back from the API,
-	// so the plan's selection can be merged with the services defined in the Twilio account (which may have changed since create).
+	// For messaging service updates, the full services array (as last known in state)
+	// must be re-sent with the new selection applied.  The array is sourced from
+	// prior state: computed values inside a changed optional object are not reliably carried into the plan.
 	var messagingServices []management.NotificationsSettingsPhoneDeliverySettingsMessagingService
 
 	if !plan.ProviderCustomTwilioMessagingService.IsNull() && !plan.ProviderCustomTwilioMessagingService.IsUnknown() {
-
-		var current *management.NotificationsSettingsPhoneDeliverySettings
-		resp.Diagnostics.Append(legacysdk.ParseResponse(
-			ctx,
-
-			func() (any, *http.Response, error) {
-				fO, fR, fErr := r.Client.ManagementAPIClient.PhoneDeliverySettingsApi.ReadOnePhoneDeliverySettings(ctx, plan.EnvironmentId.ValueString(), plan.Id.ValueString()).Execute()
-				return legacysdk.CheckEnvironmentExistsOnPermissionsError(ctx, r.Client.ManagementAPIClient, plan.EnvironmentId.ValueString(), fO, fR, fErr)
-			},
-			"ReadOnePhoneDeliverySettings",
-			legacysdk.CustomErrorResourceNotFoundWarning,
-			sdk.DefaultCreateReadRetryable,
-			&current,
-		)...)
+		var priorState PhoneDeliverySettingsResourceModel
+		resp.Diagnostics.Append(req.State.Get(ctx, &priorState)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
 
-		if current != nil {
-			_, _, currentMessagingServices, d := parsePhoneDeliverySettings(current)
-			resp.Diagnostics.Append(d...)
+		var priorProviderPlan *PhoneDeliverySettingsProviderCustomTwilioMessagingServiceResourceModel
+		resp.Diagnostics.Append(priorState.ProviderCustomTwilioMessagingService.As(ctx, &priorProviderPlan, basetypes.ObjectAsOptions{
+			UnhandledNullAsEmpty:    false,
+			UnhandledUnknownAsEmpty: false,
+		})...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		if priorProviderPlan != nil {
+			var servicesPlan []PhoneDeliverySettingsMessagingServiceResourceModel
+			resp.Diagnostics.Append(priorProviderPlan.MessagingServices.ElementsAs(ctx, &servicesPlan, false)...)
 			if resp.Diagnostics.HasError() {
 				return
 			}
 
-			var messagingServicePlan *PhoneDeliverySettingsProviderCustomTwilioMessagingServiceResourceModel
-			diags := plan.ProviderCustomTwilioMessagingService.As(ctx, &messagingServicePlan, basetypes.ObjectAsOptions{
-				UnhandledNullAsEmpty:    false,
-				UnhandledUnknownAsEmpty: false,
-			})
-			resp.Diagnostics.Append(diags...)
-			if resp.Diagnostics.HasError() {
-				return
-			}
+			messagingServices = phoneDeliverySettingsExpandMessagingServices(servicesPlan)
+		}
 
-			messagingServices, d = phoneDeliverySettingsMergeMessagingServiceSelection(messagingServicePlan, currentMessagingServices)
-			resp.Diagnostics.Append(d...)
-			if resp.Diagnostics.HasError() {
-				return
-			}
+		var providerPlan PhoneDeliverySettingsProviderCustomTwilioMessagingServiceResourceModel
+		var d diag.Diagnostics
+		diags := plan.ProviderCustomTwilioMessagingService.As(ctx, &providerPlan, basetypes.ObjectAsOptions{
+			UnhandledNullAsEmpty:    false,
+			UnhandledUnknownAsEmpty: false,
+		})
+		resp.Diagnostics.Append(diags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		messagingServices, d = phoneDeliverySettingsMergeMessagingServiceSelection(providerPlan.SelectedMessagingServiceId.ValueString(), messagingServices)
+		resp.Diagnostics.Append(d...)
+		if resp.Diagnostics.HasError() {
+			return
 		}
 	}
 
@@ -2055,28 +2033,8 @@ func parsePhoneDeliverySettings(apiObject *management.NotificationsSettingsPhone
 	return "", nil, nil, diags
 }
 
-func phoneDeliverySettingsMergeMessagingServiceSelection(planData *PhoneDeliverySettingsProviderCustomTwilioMessagingServiceResourceModel, apiObject []management.NotificationsSettingsPhoneDeliverySettingsMessagingService) ([]management.NotificationsSettingsPhoneDeliverySettingsMessagingService, diag.Diagnostics) {
+func phoneDeliverySettingsMergeMessagingServiceSelection(selectedId string, apiObject []management.NotificationsSettingsPhoneDeliverySettingsMessagingService) ([]management.NotificationsSettingsPhoneDeliverySettingsMessagingService, diag.Diagnostics) {
 	var diags diag.Diagnostics
-
-	if planData == nil {
-		return apiObject, diags
-	}
-
-	var selectedServicesPlan []PhoneDeliverySettingsMessagingServiceResourceModel
-	diags.Append(planData.SelectedMessagingServices.ElementsAs(context.Background(), &selectedServicesPlan, false)...)
-	if diags.HasError() {
-		return nil, diags
-	}
-
-	if len(selectedServicesPlan) != 1 {
-		diags.AddError(
-			"Invalid messaging service selection",
-			"Exactly one messaging service must be selected.  Please raise this as an issue with the provider maintainers.",
-		)
-		return nil, diags
-	}
-
-	selectedId := selectedServicesPlan[0].MessagingServiceId.ValueString()
 
 	result := make([]management.NotificationsSettingsPhoneDeliverySettingsMessagingService, 0)
 
@@ -2101,6 +2059,20 @@ func phoneDeliverySettingsMergeMessagingServiceSelection(planData *PhoneDelivery
 	}
 
 	return result, diags
+}
+
+func phoneDeliverySettingsExpandMessagingServices(servicesPlan []PhoneDeliverySettingsMessagingServiceResourceModel) []management.NotificationsSettingsPhoneDeliverySettingsMessagingService {
+	services := make([]management.NotificationsSettingsPhoneDeliverySettingsMessagingService, 0)
+
+	for _, servicePlan := range servicesPlan {
+		services = append(services, management.NotificationsSettingsPhoneDeliverySettingsMessagingService{
+			MessagingServiceId: servicePlan.MessagingServiceId.ValueString(),
+			Name:               servicePlan.Name.ValueString(),
+			Selected:           servicePlan.Selected.ValueBool(),
+		})
+	}
+
+	return services
 }
 
 func phoneDeliverySettingsExpandNumbers(ctx context.Context, numbersPlan []PhoneDeliverySettingsProviderCustomNumbersResourceModel) ([]management.NotificationsSettingsPhoneDeliverySettingsCustomNumbers, diag.Diagnostics) {
@@ -2210,6 +2182,24 @@ func (p *PhoneDeliverySettingsResourceModel) toState(ctx context.Context, apiObj
 		}
 	}
 
+	if v := apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels; v != nil {
+		apiObjectCommon = management.NotificationsSettingsPhoneDeliverySettingsCommon{
+			Id:          v.Id,
+			Environment: v.Environment,
+			Provider:    v.Provider,
+			CreatedAt:   v.CreatedAt,
+			UpdatedAt:   v.UpdatedAt,
+		}
+	}
+
+	if apiObjectCommon.Provider == "" {
+		diags.AddError(
+			"Unsupported phone delivery settings provider",
+			"The API response could not be mapped to a supported provider variant.  Please raise an issue with the provider maintainers.",
+		)
+		return diags
+	}
+
 	p.Id = framework.PingOneResourceIDOkToTF(apiObjectCommon.GetIdOk())
 	p.EnvironmentId = framework.PingOneResourceIDToTF(*apiObjectCommon.GetEnvironment().Id)
 	p.ProviderType = framework.EnumOkToTF(apiObjectCommon.GetProviderOk())
@@ -2308,8 +2298,7 @@ func toStatePhoneDeliverySettingsProviderCustomTwilioMessagingService(_ context.
 	objMap["messaging_services"], d = phoneDeliverySettingsMessagingServicesOkToTF(messagingServices, ok)
 	diags.Append(d...)
 
-	objMap["selected_messaging_services"], d = phoneDeliverySettingsSelectedMessagingServicesOkToTF(messagingServices, ok)
-	diags.Append(d...)
+	objMap["selected_messaging_service_id"] = phoneDeliverySettingsSelectedMessagingServiceIdOkToTF(messagingServices, ok)
 
 	objValue, d := types.ObjectValue(twilioMessagingServiceTFObjectTypes, objMap)
 	diags.Append(d...)
@@ -2347,36 +2336,18 @@ func phoneDeliverySettingsMessagingServicesOkToTF(apiObject []management.Notific
 	return returnVar, diags
 }
 
-func phoneDeliverySettingsSelectedMessagingServicesOkToTF(apiObject []management.NotificationsSettingsPhoneDeliverySettingsMessagingService, ok bool) (basetypes.SetValue, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
-	tfObjType := types.ObjectType{AttrTypes: messagingServiceSelectedTFObjectTypes}
-
+func phoneDeliverySettingsSelectedMessagingServiceIdOkToTF(apiObject []management.NotificationsSettingsPhoneDeliverySettingsMessagingService, ok bool) basetypes.StringValue {
 	if !ok || len(apiObject) == 0 {
-		return types.SetNull(tfObjType), diags
+		return types.StringNull()
 	}
 
-	flattenedList := []attr.Value{}
-	for _, v := range apiObject {
-
-		if v.GetSelected() {
-
-			objMap := map[string]attr.Value{
-				"messaging_service_id": framework.StringToTF(v.GetMessagingServiceId()),
-				"selected":             types.BoolValue(v.GetSelected()),
-			}
-
-			flattenedObj, d := types.ObjectValue(messagingServiceSelectedTFObjectTypes, objMap)
-			diags.Append(d...)
-
-			flattenedList = append(flattenedList, flattenedObj)
+	for _, service := range apiObject {
+		if service.GetSelected() {
+			return framework.StringToTF(service.GetMessagingServiceId())
 		}
 	}
 
-	returnVar, d := types.SetValue(tfObjType, flattenedList)
-	diags.Append(d...)
-
-	return returnVar, diags
+	return types.StringNull()
 }
 
 func toStatePhoneDeliverySettingsProviderCustom(ctx context.Context, planData *PhoneDeliverySettingsProviderCustomResourceModel, apiObject *management.NotificationsSettingsPhoneDeliverySettingsCustom) (basetypes.ObjectValue, diag.Diagnostics) {

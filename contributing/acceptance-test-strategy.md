@@ -219,6 +219,14 @@ acctest.PreCheckSyniverse(t)                   // Syniverse SMS
 - **Syniverse Variables**: `PINGONE_SYNIVERSE_AUTH_TOKEN`, `PINGONE_SYNIVERSE_NUMBER`
 - **Optional Skip**: `PINGONE_TWILIO_TEST_SKIP=true`, `PINGONE_SYNIVERSE_TEST_SKIP=true`
 
+**Twilio Messaging Service**
+```go
+acctest.PreCheckTwilioMessagingService(t)
+```
+- **Variables**: `PINGONE_TWILIO_SID`, `PINGONE_TWILIO_AUTH_TOKEN`, `PINGONE_TWILIO_MESSAGING_SERVICE_ID`
+- **Optional**: `PINGONE_TWILIO_MESSAGING_SERVICE_ALT_ID` (defaults to `MG0fea65a6453e95e74c378237ad515896`; used for the in-place selection update test)
+- **Optional Skip**: `PINGONE_TWILIO_MESSAGING_SERVICE_TEST_SKIP=true` or `PINGONE_TWILIO_TEST_SKIP=true`
+
 **Custom Domain SSL**
 ```go
 acctest.PreCheckCustomDomainSSL(t)

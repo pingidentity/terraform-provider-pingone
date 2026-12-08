@@ -228,7 +228,7 @@ func (r *PhoneDeliverySettingsDataSource) Schema(ctx context.Context, req dataso
 	)
 
 	providerCustomTwilioMessagingServiceSelectedServicesDescription := framework.SchemaAttributeDescriptionFromMarkdown(
-		"One or more objects that describe the messaging services selected for phone delivery.",
+		"A string that specifies the ID of the messaging service selected for phone delivery.",
 	)
 
 	providerCustomTwilioMessagingServiceServicesDescription := framework.SchemaAttributeDescriptionFromMarkdown(
@@ -631,23 +631,10 @@ func (r *PhoneDeliverySettingsDataSource) Schema(ctx context.Context, req dataso
 						},
 					},
 
-					"selected_messaging_services": schema.SetNestedAttribute{
-						Description: providerCustomTwilioMessagingServiceSelectedServicesDescription.Description,
-						Computed:    true,
-
-						NestedObject: schema.NestedAttributeObject{
-							Attributes: map[string]schema.Attribute{
-								"messaging_service_id": schema.StringAttribute{
-									Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the ID of the messaging service selected for phone delivery.").Description,
-									Computed:    true,
-								},
-
-								"selected": schema.BoolAttribute{
-									Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the messaging service is selected for phone delivery.").Description,
-									Computed:    true,
-								},
-							},
-						},
+					"selected_messaging_service_id": schema.StringAttribute{
+						Description:         providerCustomTwilioMessagingServiceSelectedServicesDescription.Description,
+						MarkdownDescription: providerCustomTwilioMessagingServiceSelectedServicesDescription.MarkdownDescription,
+						Computed:            true,
 					},
 
 					"sid": schema.StringAttribute{
@@ -947,6 +934,24 @@ func (p *PhoneDeliverySettingsDataSourceModel) toState(ctx context.Context, apiO
 			CreatedAt:   v.CreatedAt,
 			UpdatedAt:   v.UpdatedAt,
 		}
+	}
+
+	if v := apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels; v != nil {
+		apiObjectCommon = management.NotificationsSettingsPhoneDeliverySettingsCommon{
+			Id:          v.Id,
+			Environment: v.Environment,
+			Provider:    v.Provider,
+			CreatedAt:   v.CreatedAt,
+			UpdatedAt:   v.UpdatedAt,
+		}
+	}
+
+	if apiObjectCommon.Provider == "" {
+		diags.AddError(
+			"Unsupported phone delivery settings provider",
+			"The API response could not be mapped to a supported provider variant.  Please raise an issue with the provider maintainers.",
+		)
+		return diags
 	}
 
 	p.Id = framework.PingOneResourceIDOkToTF(apiObjectCommon.GetIdOk())

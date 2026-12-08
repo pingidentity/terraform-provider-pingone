@@ -40,11 +40,7 @@ resource "pingone_phone_delivery_settings" "my_awesome_custom_twilio_messaging_s
     sid        = var.twilio_sid
     auth_token = var.twilio_auth_token
 
-    selected_messaging_services = [
-      {
-        messaging_service_id = var.twilio_messaging_service_id
-      }
-    ]
+    selected_messaging_service_id = var.twilio_messaging_service_id
   }
 }
 ```
@@ -409,24 +405,12 @@ Required:
 
 - `auth_token` (String, Sensitive) The secret key of the Twilio account.  This field is immutable and will trigger a replace plan if changed.
 - `name` (String) The name of the Twilio Messaging Service sender.  This field is immutable and will trigger a replace plan if changed.
-- `selected_messaging_services` (Attributes Set) One or more objects that describe the messaging services to use for phone delivery.  Only one messaging service can be selected. (see [below for nested schema](#nestedatt--provider_custom_twilio_messaging_service--selected_messaging_services))
+- `selected_messaging_service_id` (String) A string that specifies the ID of the messaging service in the Twilio account to use for phone delivery.  Exactly one messaging service must be selected.
 - `sid` (String) The public ID of the Twilio account.  This field is immutable and will trigger a replace plan if changed.
 
 Read-Only:
 
 - `messaging_services` (Attributes Set) One or more objects that describe the messaging services that are defined in the Twilio account. (see [below for nested schema](#nestedatt--provider_custom_twilio_messaging_service--messaging_services))
-
-<a id="nestedatt--provider_custom_twilio_messaging_service--selected_messaging_services"></a>
-### Nested Schema for `provider_custom_twilio_messaging_service.selected_messaging_services`
-
-Required:
-
-- `messaging_service_id` (String) A string that specifies the ID of the messaging service in the Twilio account to use for phone delivery.
-
-Read-Only:
-
-- `selected` (Boolean) A boolean that specifies whether the messaging service is selected for phone delivery.
-
 
 <a id="nestedatt--provider_custom_twilio_messaging_service--messaging_services"></a>
 ### Nested Schema for `provider_custom_twilio_messaging_service.messaging_services`

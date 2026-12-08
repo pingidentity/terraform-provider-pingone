@@ -1,3 +1,15 @@
 ```release-note:enhancement
-`resource/pingone_phone_delivery_settings` + `data-source/pingone_phone_delivery_settings`: Added a `provider_custom_twilio_messaging_service` configuration block to support Twilio Messaging Service phone delivery providers, including a required `selected_messaging_services` attribute.
+`resource/pingone_phone_delivery_settings`: Added a `provider_custom_twilio_messaging_service` configuration block to support Twilio Messaging Service phone delivery providers, including channel selection via `selected_messaging_service_id`.
+```
+
+```release-note:enhancement
+`data-source/pingone_phone_delivery_settings`: Added a `provider_custom_twilio_messaging_service` block exposing Twilio Messaging Service sender and service information.
+```
+
+```release-note:enhancement
+`data-source/pingone_phone_delivery_settings_list`: Added Twilio Messaging Service sender IDs to the returned IDs.
+```
+
+```release-note:note
+bump `github.com/pingidentity/pingone-go-sdk-legacy/management` v0.86.0 => v0.87.0
 ```
