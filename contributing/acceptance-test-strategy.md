@@ -219,6 +219,21 @@ acctest.PreCheckSyniverse(t)                   // Syniverse SMS
 - **Syniverse Variables**: `PINGONE_SYNIVERSE_AUTH_TOKEN`, `PINGONE_SYNIVERSE_NUMBER`
 - **Optional Skip**: `PINGONE_TWILIO_TEST_SKIP=true`, `PINGONE_SYNIVERSE_TEST_SKIP=true`
 
+**Syniverse Channels**
+```go
+acctest.PreCheckSyniverseChannels(t)
+```
+- **Variables**: `PINGONE_SYNIVERSE_CHANNELS_AUTH_TOKEN`, `PINGONE_SYNIVERSE_CHANNELS_CHANNEL_NAME`
+- **Optional**: `PINGONE_SYNIVERSE_CHANNELS_ALT_CHANNEL_NAME` (defaults to `Voice Channel`; used for the in-place selection update test)
+- **Optional Skip**: `PINGONE_SYNIVERSE_CHANNELS_TEST_SKIP=true`
+
+**Twilio Messaging Service**
+```go
+acctest.PreCheckTwilioMessagingService(t)
+```
+- **Secret environment variables**: `PINGONE_TWILIO_SID`, `PINGONE_TWILIO_AUTH_TOKEN`, `PINGONE_TWILIO_MESSAGING_SERVICE_ID`
+- **Optional Skip**: `PINGONE_TWILIO_MESSAGING_SERVICE_TEST_SKIP=true` or `PINGONE_TWILIO_TEST_SKIP=true`
+
 **Custom Domain SSL**
 ```go
 acctest.PreCheckCustomDomainSSL(t)

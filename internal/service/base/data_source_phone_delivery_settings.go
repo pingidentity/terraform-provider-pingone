@@ -27,17 +27,19 @@ import (
 type PhoneDeliverySettingsDataSource serviceClientType
 
 type PhoneDeliverySettingsDataSourceModel struct {
-	Id                         pingonetypes.ResourceIDValue `tfsdk:"id"`
-	EnvironmentId              pingonetypes.ResourceIDValue `tfsdk:"environment_id"`
-	PhoneDeliverySettingsId    pingonetypes.ResourceIDValue `tfsdk:"phone_delivery_settings_id"`
-	Name                       types.String                 `tfsdk:"name"`
-	ProviderType               types.String                 `tfsdk:"provider_type"`
-	ProviderCustom             types.Object                 `tfsdk:"provider_custom"`
-	ProviderCustomSyniverse    types.Object                 `tfsdk:"provider_custom_syniverse"`
-	ProviderCustomTwilio       types.Object                 `tfsdk:"provider_custom_twilio"`
-	ProviderCustomTwilioVerify types.Object                 `tfsdk:"provider_custom_twilio_verify"`
-	CreatedAt                  timetypes.RFC3339            `tfsdk:"created_at"`
-	UpdatedAt                  timetypes.RFC3339            `tfsdk:"updated_at"`
+	Id                                   pingonetypes.ResourceIDValue `tfsdk:"id"`
+	EnvironmentId                        pingonetypes.ResourceIDValue `tfsdk:"environment_id"`
+	PhoneDeliverySettingsId              pingonetypes.ResourceIDValue `tfsdk:"phone_delivery_settings_id"`
+	Name                                 types.String                 `tfsdk:"name"`
+	ProviderType                         types.String                 `tfsdk:"provider_type"`
+	ProviderCustom                       types.Object                 `tfsdk:"provider_custom"`
+	ProviderCustomTwilio                 types.Object                 `tfsdk:"provider_custom_twilio"`
+	ProviderCustomSyniverse              types.Object                 `tfsdk:"provider_custom_syniverse"`
+	ProviderCustomTwilioMessagingService types.Object                 `tfsdk:"provider_custom_twilio_messaging_service"`
+	ProviderCustomSyniverseChannels      types.Object                 `tfsdk:"provider_custom_syniverse_channels"`
+	ProviderCustomTwilioVerify           types.Object                 `tfsdk:"provider_custom_twilio_verify"`
+	CreatedAt                            timetypes.RFC3339            `tfsdk:"created_at"`
+	UpdatedAt                            timetypes.RFC3339            `tfsdk:"updated_at"`
 }
 
 // Framework interfaces
@@ -68,7 +70,7 @@ func (r *PhoneDeliverySettingsDataSource) Schema(ctx context.Context, req dataso
 	).ExactlyOneOf(dataSourceExactlyOneOfRelativePaths)
 
 	nameDescription := framework.SchemaAttributeDescriptionFromMarkdown(
-		"A string that specifies the name of the phone delivery settings to retrieve configuration for.  Relevant only for settings of provider type `CUSTOM_PROVIDER`.",
+		"A string that specifies the name of the phone delivery settings to retrieve configuration for.  Relevant only for settings of provider type `CUSTOM_PROVIDER` or `CUSTOM_SYNIVERSE_CHANNELS`.",
 	).ExactlyOneOf(dataSourceExactlyOneOfRelativePaths)
 
 	providerTypeDescription := framework.SchemaAttributeDescriptionFromMarkdown(
@@ -225,6 +227,60 @@ func (r *PhoneDeliverySettingsDataSource) Schema(ctx context.Context, req dataso
 
 	providerCustomTwilioVerifyServiceIdDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		"The Twilio Verify service ID.",
+	)
+
+	// Syniverse Channels provider
+	providerCustomSyniverseChannelsDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A single nested attribute with attributes that describe phone delivery settings for a custom Syniverse account using Syniverse Channels.",
+	)
+
+	providerCustomSyniverseChannelsNameDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The name you want to use for the Syniverse Channels provider.",
+	)
+
+	providerCustomSyniverseChannelsAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The secret key of the Syniverse account.",
+	)
+
+	providerCustomSyniverseChannelsSelectedChannelNameDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The name of the channel defined in the Syniverse account to use for sending notifications.  Only one channel per Syniverse Channels sender can be selected.",
+	)
+
+	providerCustomSyniverseChannelsChannelDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A set of objects that describe the channels defined in the Syniverse account.  Returned when the Syniverse Channels sender is created.",
+	)
+
+	providerCustomSyniverseChannelsDeliveryConfigurationsExistDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A boolean that specifies whether your Syniverse account has a delivery configuration (webhook) defined for your PingOne environment.",
+	)
+
+	providerCustomSyniverseChannelsTopicSubscriptionDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A single object that describes the topic subscription for the Syniverse Channels sender.",
+	)
+
+	// Twilio Messaging Service provider
+	providerCustomTwilioMessagingServiceDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account, using a Twilio Messaging Service.",
+	)
+
+	providerCustomTwilioMessagingServiceNameDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The name of the Twilio Messaging Service sender.",
+	)
+
+	providerCustomTwilioMessagingServiceSidDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The public ID of the Twilio account.",
+	)
+
+	providerCustomTwilioMessagingServiceAuthTokenDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"The secret key of the Twilio account.",
+	)
+
+	providerCustomTwilioMessagingServiceSelectedServicesDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A string that specifies the ID of the messaging service selected for phone delivery.",
+	)
+
+	providerCustomTwilioMessagingServiceServicesDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"One or more objects that describe the messaging services that are defined in the Twilio account.",
 	)
 
 	resp.Schema = schema.Schema{
@@ -580,6 +636,63 @@ func (r *PhoneDeliverySettingsDataSource) Schema(ctx context.Context, req dataso
 				},
 			},
 
+			"provider_custom_twilio_messaging_service": schema.SingleNestedAttribute{
+				Description:         providerCustomTwilioMessagingServiceDescription.Description,
+				MarkdownDescription: providerCustomTwilioMessagingServiceDescription.MarkdownDescription,
+				Computed:            true,
+
+				Attributes: map[string]schema.Attribute{
+					"auth_token": schema.StringAttribute{
+						Description:         providerCustomTwilioMessagingServiceAuthTokenDescription.Description,
+						MarkdownDescription: providerCustomTwilioMessagingServiceAuthTokenDescription.MarkdownDescription,
+						Computed:            true,
+						Sensitive:           true,
+					},
+
+					"name": schema.StringAttribute{
+						Description:         providerCustomTwilioMessagingServiceNameDescription.Description,
+						MarkdownDescription: providerCustomTwilioMessagingServiceNameDescription.MarkdownDescription,
+						Computed:            true,
+					},
+
+					"messaging_services": schema.SetNestedAttribute{
+						Description: providerCustomTwilioMessagingServiceServicesDescription.Description,
+						Computed:    true,
+
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"messaging_service_id": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the ID of the messaging service in the Twilio account.").Description,
+									Computed:    true,
+								},
+
+								"name": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the name of the messaging service in the Twilio account.").Description,
+									Computed:    true,
+								},
+
+								"selected": schema.BoolAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the messaging service is selected for phone delivery.").Description,
+									Computed:    true,
+								},
+							},
+						},
+					},
+
+					"selected_messaging_service_id": schema.StringAttribute{
+						Description:         providerCustomTwilioMessagingServiceSelectedServicesDescription.Description,
+						MarkdownDescription: providerCustomTwilioMessagingServiceSelectedServicesDescription.MarkdownDescription,
+						Computed:            true,
+					},
+
+					"sid": schema.StringAttribute{
+						Description:         providerCustomTwilioMessagingServiceSidDescription.Description,
+						MarkdownDescription: providerCustomTwilioMessagingServiceSidDescription.MarkdownDescription,
+						Computed:            true,
+					},
+				},
+			},
+
 			"provider_custom_syniverse": schema.SingleNestedAttribute{
 				Description:         providerCustomSyniverseDescription.Description,
 				MarkdownDescription: providerCustomSyniverseDescription.MarkdownDescription,
@@ -668,6 +781,123 @@ func (r *PhoneDeliverySettingsDataSource) Schema(ctx context.Context, req dataso
 									MarkdownDescription: providerCustomNumbersTypeDescription.MarkdownDescription,
 									Computed:            true,
 								},
+							},
+						},
+					},
+				},
+			},
+
+			"provider_custom_syniverse_channels": schema.SingleNestedAttribute{
+				Description:         providerCustomSyniverseChannelsDescription.Description,
+				MarkdownDescription: providerCustomSyniverseChannelsDescription.MarkdownDescription,
+				Computed:            true,
+
+				Attributes: map[string]schema.Attribute{
+					"name": schema.StringAttribute{
+						Description:         providerCustomSyniverseChannelsNameDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsNameDescription.MarkdownDescription,
+						Computed:            true,
+					},
+
+					"auth_token": schema.StringAttribute{
+						Description:         providerCustomSyniverseChannelsAuthTokenDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsAuthTokenDescription.MarkdownDescription,
+						Computed:            true,
+						Sensitive:           true,
+					},
+
+					"selected_channel_name": schema.StringAttribute{
+						Description:         providerCustomSyniverseChannelsSelectedChannelNameDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsSelectedChannelNameDescription.MarkdownDescription,
+						Computed:            true,
+					},
+
+					"channels": schema.SetNestedAttribute{
+						Description:         providerCustomSyniverseChannelsChannelDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsChannelDescription.MarkdownDescription,
+						Computed:            true,
+
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"available": schema.BoolAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the channel is still available in the Syniverse account.").Description,
+									Computed:    true,
+								},
+
+								"capabilities": schema.SetAttribute{
+									Description:         providerCustomNumbersCapabilitiesDescription.Description,
+									MarkdownDescription: providerCustomNumbersCapabilitiesDescription.MarkdownDescription,
+									Computed:            true,
+
+									ElementType: types.StringType,
+								},
+
+								"created_at": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the time the channel was created.").Description,
+									Computed:    true,
+								},
+
+								"id": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("The Syniverse ID for the channel.").Description,
+									Computed:    true,
+								},
+
+								"name": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("The name of the channel.").Description,
+									Computed:    true,
+								},
+
+								"priority": schema.StringAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("The priority set for the channel in the Syniverse account.").Description,
+									Computed:    true,
+								},
+
+								"selected": schema.BoolAttribute{
+									Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the channel is selected by the admin for sending messages.  Only one channel per Syniverse Channels sender can be selected.").Description,
+									Computed:    true,
+								},
+							},
+						},
+					},
+
+					"delivery_configurations_exist": schema.BoolAttribute{
+						Description:         providerCustomSyniverseChannelsDeliveryConfigurationsExistDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsDeliveryConfigurationsExistDescription.MarkdownDescription,
+						Computed:            true,
+					},
+
+					"sms_topic_subscription": schema.SingleNestedAttribute{
+						Description:         providerCustomSyniverseChannelsTopicSubscriptionDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsTopicSubscriptionDescription.MarkdownDescription,
+						Computed:            true,
+
+						Attributes: map[string]schema.Attribute{
+							"subscribed": schema.BoolAttribute{
+								Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the webhook includes a subscription for the topic.").Description,
+								Computed:    true,
+							},
+
+							"start_date_str": schema.StringAttribute{
+								Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the start date of the subscription.").Description,
+								Computed:    true,
+							},
+						},
+					},
+
+					"voice_topic_subscription": schema.SingleNestedAttribute{
+						Description:         providerCustomSyniverseChannelsTopicSubscriptionDescription.Description,
+						MarkdownDescription: providerCustomSyniverseChannelsTopicSubscriptionDescription.MarkdownDescription,
+						Computed:            true,
+
+						Attributes: map[string]schema.Attribute{
+							"subscribed": schema.BoolAttribute{
+								Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that specifies whether the webhook includes a subscription for the topic.").Description,
+								Computed:    true,
+							},
+
+							"start_date_str": schema.StringAttribute{
+								Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the start date of the subscription.").Description,
+								Computed:    true,
 							},
 						},
 					},
@@ -812,8 +1042,14 @@ func (r *PhoneDeliverySettingsDataSource) Read(ctx context.Context, req datasour
 					if phoneDeliverySettings, ok := pageCursor.EntityArray.Embedded.GetPhoneDeliverySettingsOk(); ok {
 						for _, phoneDeliverySettingsItem := range phoneDeliverySettings {
 
-							// Only custom provider settings have a name to match
+							// Only custom provider settings and Syniverse Channels settings have a name to match
 							if v := phoneDeliverySettingsItem.NotificationsSettingsPhoneDeliverySettingsCustom; v != nil {
+								if strings.EqualFold(v.GetName(), data.Name.ValueString()) {
+									return &phoneDeliverySettingsItem, pageCursor.HTTPResponse, nil
+								}
+							}
+
+							if v := phoneDeliverySettingsItem.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels; v != nil {
 								if strings.EqualFold(v.GetName(), data.Name.ValueString()) {
 									return &phoneDeliverySettingsItem, pageCursor.HTTPResponse, nil
 								}
@@ -946,6 +1182,19 @@ func (p *PhoneDeliverySettingsDataSourceModel) toState(ctx context.Context, apiO
 		p.ProviderCustomSyniverse = types.ObjectNull(syniverseTFObjectTypes)
 	}
 
+	if p.ProviderType.Equal(types.StringValue(string(management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_SYNIVERSE_CHANNELS))) {
+		p.ProviderCustomSyniverseChannels, d = toStatePhoneDeliverySettingsProviderCustomSyniverseChannels(nil, apiObject.NotificationsSettingsPhoneDeliverySettingsSyniverseChannels)
+		diags.Append(d...)
+	} else {
+		p.ProviderCustomSyniverseChannels = types.ObjectNull(syniverseChannelsTFObjectTypes)
+	}
+
+	if p.ProviderType.Equal(types.StringValue(string(management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_TWILIO_MESSAGING_SERVICE))) {
+		p.ProviderCustomTwilioMessagingService, d = toStatePhoneDeliverySettingsProviderCustomTwilioMessagingService(ctx, nil, apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioMessagingService)
+		diags.Append(d...)
+	} else {
+		p.ProviderCustomTwilioMessagingService = types.ObjectNull(twilioMessagingServiceTFObjectTypes)
+	}
 	if p.ProviderType.Equal(types.StringValue(string(management.ENUMNOTIFICATIONSSETTINGSPHONEDELIVERYSETTINGSPROVIDER_TWILIO_VERIFY))) {
 		p.ProviderCustomTwilioVerify, d = toStatePhoneDeliverySettingsProviderCustomTwilioVerify(nil, apiObject.NotificationsSettingsPhoneDeliverySettingsTwilioSyniverse)
 		diags.Append(d...)
