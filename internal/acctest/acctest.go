@@ -323,6 +323,40 @@ func PreCheckTwilio(t *testing.T) {
 	}
 }
 
+func PreCheckTwilioMessagingService(t *testing.T) {
+
+	skipTwilioMessagingService, err := strconv.ParseBool(os.Getenv("PINGONE_TWILIO_MESSAGING_SERVICE_TEST_SKIP"))
+	if err != nil {
+		skipTwilioMessagingService = false
+	}
+
+	if skipTwilioMessagingService {
+		t.Skipf("Twilio Messaging Service integration tests are skipped")
+	}
+
+	// Honour the existing Twilio-wide skip flag used by the acceptance test workflows.
+	skipTwilio, err := strconv.ParseBool(os.Getenv("PINGONE_TWILIO_TEST_SKIP"))
+	if err != nil {
+		skipTwilio = false
+	}
+
+	if skipTwilio {
+		t.Skipf("Twilio integration tests are skipped")
+	}
+
+	if v := os.Getenv("PINGONE_TWILIO_SID"); v == "" {
+		t.Fatal("PINGONE_TWILIO_SID is missing and must be set")
+	}
+
+	if v := os.Getenv("PINGONE_TWILIO_AUTH_TOKEN"); v == "" {
+		t.Fatal("PINGONE_TWILIO_AUTH_TOKEN is missing and must be set")
+	}
+
+	if v := os.Getenv("PINGONE_TWILIO_MESSAGING_SERVICE_ID"); v == "" {
+		t.Fatal("PINGONE_TWILIO_MESSAGING_SERVICE_ID is missing and must be set")
+	}
+}
+
 func PreCheckSyniverse(t *testing.T) {
 
 	skipSyniverse, err := strconv.ParseBool(os.Getenv("PINGONE_SYNIVERSE_TEST_SKIP"))

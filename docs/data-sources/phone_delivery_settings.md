@@ -43,7 +43,8 @@ data "pingone_phone_delivery_settings" "example_by_name" {
 - `provider_custom` (Attributes) A single nested attribute with attributes that describe custom phone delivery settings. (see [below for nested schema](#nestedatt--provider_custom))
 - `provider_custom_syniverse` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom syniverse account. (see [below for nested schema](#nestedatt--provider_custom_syniverse))
 - `provider_custom_twilio` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account. (see [below for nested schema](#nestedatt--provider_custom_twilio))
-- `provider_type` (String) A string that specifies the type of the phone delivery service.  Options are `CUSTOM_PROVIDER`, `CUSTOM_SYNIVERSE`, `CUSTOM_TWILIO`.
+- `provider_custom_twilio_messaging_service` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account, using a Twilio Messaging Service. (see [below for nested schema](#nestedatt--provider_custom_twilio_messaging_service))
+- `provider_type` (String) A string that specifies the type of the phone delivery service.  Options are `CUSTOM_PROVIDER`, `CUSTOM_SYNIVERSE`, `CUSTOM_SYNIVERSE_CHANNELS`, `CUSTOM_TWILIO`, `CUSTOM_TWILIO_MESSAGING_SERVICE`, `CUSTOM_TWILIO_VERIFY`.
 - `updated_at` (String) A string that specifies the time the resource was last updated.
 
 <a id="nestedatt--provider_custom"></a>
@@ -171,3 +172,25 @@ Read-Only:
 - `selected` (Boolean) A boolean that specifies whether the number is currently selected for phone delivery.
 - `supported_countries` (Set of String) Specifies the `number`'s supported countries for notification recipients, depending on the phone number type.  If an SMS template has an alphanumeric `sender` ID and also has short code, the `sender` ID will be used for destination countries that support both alphanumeric senders and short codes. For Unites States and Canada that don't support alphanumeric sender IDs, a short code will be used if both an alphanumeric sender and a short code are specified.
 - `type` (String) A string that specifies the type of phone number.  Options are `PHONE_NUMBER`, `SHORT_CODE`, `TOLL_FREE`.
+
+
+
+<a id="nestedatt--provider_custom_twilio_messaging_service"></a>
+### Nested Schema for `provider_custom_twilio_messaging_service`
+
+Read-Only:
+
+- `auth_token` (String, Sensitive) The secret key of the Twilio account.
+- `messaging_services` (Attributes Set) One or more objects that describe the messaging services that are defined in the Twilio account. (see [below for nested schema](#nestedatt--provider_custom_twilio_messaging_service--messaging_services))
+- `name` (String) The name of the Twilio Messaging Service sender.
+- `selected_messaging_service_id` (String) A string that specifies the ID of the messaging service selected for phone delivery.
+- `sid` (String) The public ID of the Twilio account.
+
+<a id="nestedatt--provider_custom_twilio_messaging_service--messaging_services"></a>
+### Nested Schema for `provider_custom_twilio_messaging_service.messaging_services`
+
+Read-Only:
+
+- `messaging_service_id` (String) A string that specifies the ID of the messaging service in the Twilio account.
+- `name` (String) A string that specifies the name of the messaging service in the Twilio account.
+- `selected` (Boolean) A boolean that specifies whether the messaging service is selected for phone delivery.
