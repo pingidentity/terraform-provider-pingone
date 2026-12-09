@@ -377,6 +377,26 @@ func PreCheckSyniverse(t *testing.T) {
 	}
 }
 
+func PreCheckSyniverseChannels(t *testing.T) {
+
+	skipSyniverseChannels, err := strconv.ParseBool(os.Getenv("PINGONE_SYNIVERSE_CHANNELS_TEST_SKIP"))
+	if err != nil {
+		skipSyniverseChannels = false
+	}
+
+	if skipSyniverseChannels {
+		t.Skipf("Syniverse Channels integration tests are skipped")
+	}
+
+	if v := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_AUTH_TOKEN"); v == "" {
+		t.Fatal("PINGONE_SYNIVERSE_CHANNELS_AUTH_TOKEN is missing and must be set")
+	}
+
+	if v := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_CHANNEL_NAME"); v == "" {
+		t.Fatal("PINGONE_SYNIVERSE_CHANNELS_CHANNEL_NAME is missing and must be set")
+	}
+}
+
 func ErrorCheck(t *testing.T) resource.ErrorCheckFunc {
 	return func(err error) error {
 		if err == nil {
