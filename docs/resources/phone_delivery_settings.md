@@ -29,6 +29,20 @@ resource "pingone_phone_delivery_settings" "my_awesome_custom_twilio_provider" {
 }
 ```
 
+## Example Usage - Custom Twilio Verify
+
+```terraform
+resource "pingone_phone_delivery_settings" "my_awesome_custom_twilio_verify_provider" {
+  environment_id = pingone_environment.my_environment.id
+
+  provider_custom_twilio_verify = {
+    auth_token        = var.twilio_auth_token
+    sid               = var.twilio_sid
+    verify_service_id = var.twilio_verify_service_id
+  }
+}
+```
+
 ## Example Usage - Custom Twilio Messaging Service
 
 ```terraform
@@ -196,11 +210,12 @@ resource "pingone_phone_delivery_settings" "my_awesome_custom_provider_custom_he
 
 ### Optional
 
-- `provider_custom` (Attributes) A single nested attribute with attributes that describe custom phone delivery settings.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom))
-- `provider_custom_syniverse` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom syniverse account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_syniverse))
-- `provider_custom_syniverse_channels` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Syniverse account using Syniverse Channels.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_syniverse_channels))
-- `provider_custom_twilio` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio))
-- `provider_custom_twilio_messaging_service` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account, using a Twilio Messaging Service.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio_messaging_service))
+- `provider_custom` (Attributes) A single nested attribute with attributes that describe custom phone delivery settings.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom))
+- `provider_custom_syniverse` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom syniverse account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_syniverse))
+- `provider_custom_syniverse_channels` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Syniverse account using Syniverse Channels.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_twilio`, `provider_custom_syniverse`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_syniverse_channels))
+- `provider_custom_twilio` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio))
+- `provider_custom_twilio_messaging_service` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account, using a Twilio Messaging Service.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio_messaging_service))
+- `provider_custom_twilio_verify` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account using the Twilio Verify service.  Exactly one of the following must be defined: `provider_custom`, `provider_custom_syniverse`, `provider_custom_twilio`, `provider_custom_twilio_messaging_service`, `provider_custom_syniverse_channels`, `provider_custom_twilio_verify`.  If this object is added or removed, a replacement plan is triggered.  Parameters within the object are subject to their own immutability rules. (see [below for nested schema](#nestedatt--provider_custom_twilio_verify))
 
 ### Read-Only
 
@@ -484,6 +499,17 @@ Read-Only:
 - `messaging_service_id` (String) A string that specifies the ID of the messaging service in the Twilio account.
 - `name` (String) A string that specifies the name of the messaging service in the Twilio account.
 - `selected` (Boolean) A boolean that specifies whether the messaging service is selected for phone delivery.
+
+
+
+<a id="nestedatt--provider_custom_twilio_verify"></a>
+### Nested Schema for `provider_custom_twilio_verify`
+
+Required:
+
+- `auth_token` (String, Sensitive) The secret key of the Twilio account.  This field is immutable and will trigger a replace plan if changed.
+- `sid` (String) The public ID of the Twilio account.  This field is immutable and will trigger a replace plan if changed.
+- `verify_service_id` (String) The Twilio Verify service ID.
 
 ## Import
 

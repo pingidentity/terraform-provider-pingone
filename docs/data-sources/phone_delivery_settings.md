@@ -45,6 +45,7 @@ data "pingone_phone_delivery_settings" "example_by_name" {
 - `provider_custom_syniverse_channels` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Syniverse account using Syniverse Channels. (see [below for nested schema](#nestedatt--provider_custom_syniverse_channels))
 - `provider_custom_twilio` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account. (see [below for nested schema](#nestedatt--provider_custom_twilio))
 - `provider_custom_twilio_messaging_service` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account, using a Twilio Messaging Service. (see [below for nested schema](#nestedatt--provider_custom_twilio_messaging_service))
+- `provider_custom_twilio_verify` (Attributes) A single nested attribute with attributes that describe phone delivery settings for a custom Twilio account using the Twilio Verify service. (see [below for nested schema](#nestedatt--provider_custom_twilio_verify))
 - `provider_type` (String) A string that specifies the type of the phone delivery service.  Options are `CUSTOM_PROVIDER`, `CUSTOM_SYNIVERSE`, `CUSTOM_SYNIVERSE_CHANNELS`, `CUSTOM_TWILIO`, `CUSTOM_TWILIO_MESSAGING_SERVICE`, `CUSTOM_TWILIO_VERIFY`.
 - `updated_at` (String) A string that specifies the time the resource was last updated.
 
@@ -241,3 +242,14 @@ Read-Only:
 - `messaging_service_id` (String) A string that specifies the ID of the messaging service in the Twilio account.
 - `name` (String) A string that specifies the name of the messaging service in the Twilio account.
 - `selected` (Boolean) A boolean that specifies whether the messaging service is selected for phone delivery.
+
+
+
+<a id="nestedatt--provider_custom_twilio_verify"></a>
+### Nested Schema for `provider_custom_twilio_verify`
+
+Read-Only:
+
+- `auth_token` (String, Sensitive) The secret key of the Twilio account.
+- `sid` (String) The public ID of the Twilio account.
+- `verify_service_id` (String) The Twilio Verify service ID.

@@ -357,6 +357,33 @@ func PreCheckTwilioMessagingService(t *testing.T) {
 	}
 }
 
+func PreCheckTwilioVerify(t *testing.T) {
+
+	skipTwilioVerify, err := strconv.ParseBool(os.Getenv("PINGONE_TWILIO_VERIFY_TEST_SKIP"))
+	if err != nil {
+		skipTwilioVerify = false
+	}
+
+	if skipTwilioVerify {
+		t.Skipf("Twilio Verify integration tests are skipped")
+	}
+
+	// Twilio Verify settings carry no numbers, so unlike PreCheckTwilio this
+	// requires only the account SID and auth token, plus the Verify service ID.
+
+	if v := os.Getenv("PINGONE_TWILIO_SID"); v == "" {
+		t.Fatal("PINGONE_TWILIO_SID is missing and must be set")
+	}
+
+	if v := os.Getenv("PINGONE_TWILIO_AUTH_TOKEN"); v == "" {
+		t.Fatal("PINGONE_TWILIO_AUTH_TOKEN is missing and must be set")
+	}
+
+	if v := os.Getenv("PINGONE_TWILIO_VERIFY_SERVICE_ID"); v == "" {
+		t.Fatal("PINGONE_TWILIO_VERIFY_SERVICE_ID is missing and must be set")
+	}
+}
+
 func PreCheckSyniverse(t *testing.T) {
 
 	skipSyniverse, err := strconv.ParseBool(os.Getenv("PINGONE_SYNIVERSE_TEST_SKIP"))

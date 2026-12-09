@@ -1,0 +1,11 @@
+```release-note:enhancement
+resource/pingone_phone_delivery_settings: Added a `provider_custom_twilio_verify` configuration block to support Twilio Verify phone delivery providers, including a required `verify_service_id` attribute.
+```
+
+```release-note:enhancement
+`data-source/pingone_phone_delivery_settings`: Added a `provider_custom_twilio_verify` block with `sid`, `auth_token`, and `verify_service_id` attributes.
+```
+
+```release-note:note
+bump `github.com/pingidentity/pingone-go-sdk-legacy/management` v0.86.0 => v0.87.0
+```
