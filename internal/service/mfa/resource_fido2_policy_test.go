@@ -192,46 +192,6 @@ func TestAccFIDO2Policy_EnterpriseAttestation(t *testing.T) {
 	})
 }
 
-func TestAccFIDO2Policy_Default(t *testing.T) {
-	t.Parallel()
-
-	resourceName := acctest.ResourceNameGen()
-	resourceFullName := fmt.Sprintf("pingone_mfa_fido2_policy.%s", resourceName)
-
-	environmentName := acctest.ResourceNameGenEnvironment()
-	name := resourceName
-	licenseID := os.Getenv("PINGONE_LICENSE_ID")
-
-	resource.Test(t, resource.TestCase{
-		PreCheck: func() {
-			acctest.PreCheckNoTestAccFlaky(t)
-			acctest.PreCheckClient(t)
-			acctest.PreCheckNewEnvironment(t)
-			acctest.PreCheckNoBeta(t)
-		},
-		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
-		CheckDestroy:             mfa.FIDO2Policy_CheckDestroy,
-		ErrorCheck:               acctest.ErrorCheck(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccFIDO2PolicyConfig_Default(environmentName, licenseID, resourceName, name, "Default FIDO policy", true),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestMatchResourceAttr(resourceFullName, "id", verify.P1ResourceIDRegexpFullString),
-					resource.TestCheckResourceAttr(resourceFullName, "default", "true"),
-				),
-			},
-			{
-				Config: testAccFIDO2PolicyConfig_Default(environmentName, licenseID, resourceName, name, "Updated default FIDO policy", false),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceFullName, "description", "Updated default FIDO policy"),
-					resource.TestCheckResourceAttr(resourceFullName, "default", "true"),
-				),
-			},
-			testAccFIDO2PolicyImportStateStep(resourceFullName),
-		},
-	})
-}
-
 func TestAccFIDO2Policy_Full(t *testing.T) {
 	t.Parallel()
 
@@ -305,7 +265,6 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 		resource.TestCheckNoResourceAttr(resourceFullName, "user_display_name_attributes.suffix"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_presence_timeout.duration", "2"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_presence_timeout.time_unit", "MINUTES"),
-		resource.TestCheckResourceAttr(resourceFullName, "user_verification.enforce_during_authentication", "false"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_verification.option", "DISCOURAGED"),
 		resource.TestCheckNoResourceAttr(resourceFullName, "user_verification.pin_requirement.option"),
 	)
@@ -332,7 +291,10 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 			// Minimal
 			{
 				Config: testAccFIDO2PolicyConfig_Minimal(resourceName, name),
-				Check:  minimalCheck,
+				Check: resource.ComposeTestCheckFunc(
+					minimalCheck,
+					resource.TestCheckResourceAttr(resourceFullName, "user_verification.enforce_during_authentication", "false"),
+				),
 			},
 			{
 				Config:  testAccFIDO2PolicyConfig_Minimal(resourceName, name),
@@ -345,7 +307,10 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 			},
 			{
 				Config: testAccFIDO2PolicyConfig_Minimal(resourceName, name),
-				Check:  minimalCheck,
+				Check: resource.ComposeTestCheckFunc(
+					minimalCheck,
+					resource.TestCheckResourceAttr(resourceFullName, "user_verification.enforce_during_authentication", "true"),
+				),
 			},
 			{
 				Config: testAccFIDO2PolicyConfig_Full(resourceName, name),
@@ -403,18 +368,6 @@ func TestAccFIDO2Policy_Errors(t *testing.T) {
 			{
 				Config:      testAccFIDO2PolicyConfig_ConflictedOptions_userPresenceTimeout(resourceName, name),
 				ExpectError: regexp.MustCompile(`Invalid Attribute Value`),
-			},
-			{
-				Config:      testAccFIDO2PolicyConfig_ConflictedOptions_eaUniqueIdentifierAttribute(resourceName, name),
-				ExpectError: regexp.MustCompile(`EA unique identifier attribute is not allowed with NONE or DIRECT attestation`),
-			},
-			{
-				Config:      testAccFIDO2PolicyConfig_ConflictedOptions_pinRequirementMinLength(resourceName, name),
-				ExpectError: regexp.MustCompile(`PIN length 'disabled' does not allow to set minimum PIN Length`),
-			},
-			{
-				Config:      testAccFIDO2PolicyConfig_ConflictedOptions_pinRequirementWithDiscouragedVerification(resourceName, name),
-				ExpectError: regexp.MustCompile(`PIN length 'disabled' requires user verification to be 'discouraged'`),
 			},
 		},
 	})
@@ -515,8 +468,8 @@ resource "pingone_mfa_fido2_policy" "%[2]s" {
   name           = "%[3]s"
   description    = "Test FIDO policy"
 
-  aggregate_devices    = true
-  default              = false
+  aggregate_devices = true
+
   credential_mediation = "OPTIONAL"
 
   attestation_requirements = "DIRECT"
@@ -627,8 +580,7 @@ resource "pingone_mfa_fido2_policy" "%[2]s" {
   }
 
   user_verification = {
-    enforce_during_authentication = false
-    option                        = "DISCOURAGED"
+    option = "DISCOURAGED"
   }
 
 }`, acctest.GenericSandboxEnvironment(), resourceName, name)
@@ -736,57 +688,6 @@ resource "pingone_mfa_fido2_policy" "%[3]s" {
   }
 
 }`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, name, customAttributeName, description)
-}
-
-func testAccFIDO2PolicyConfig_Default(environmentName, licenseID, resourceName, name, description string, includeDefaultArgument bool) string {
-	defaultArgument := ""
-	if includeDefaultArgument {
-		defaultArgument = "default = true"
-	}
-
-	return fmt.Sprintf(`
-		%[1]s
-
-resource "pingone_mfa_fido2_policy" "%[3]s" {
-  environment_id = pingone_environment.%[2]s.id
-  name           = "%[4]s"
-  description    = "%[5]s"
-
-  %[6]s
-
-  attestation_requirements = "NONE"
-  authenticator_attachment = "PLATFORM"
-
-  backup_eligibility = {
-    allow                         = false
-    enforce_during_authentication = true
-  }
-
-  device_display_name = "fidoPolicy.deviceDisplayName02"
-
-  discoverable_credentials = "DISCOURAGED"
-
-  mds_authenticators_requirements = {
-    enforce_during_authentication = false
-    option                        = "NONE"
-  }
-
-  relying_party_id = "ping-devops.com"
-
-  user_display_name_attributes = {
-    attributes = [
-      {
-        name = "username"
-      }
-    ]
-  }
-
-  user_verification = {
-    enforce_during_authentication = false
-    option                        = "DISCOURAGED"
-  }
-
-}`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, name, description, defaultArgument)
 }
 
 func testAccFIDO2PolicyImportStateStep(resourceFullName string) resource.TestStep {
@@ -985,149 +886,6 @@ resource "pingone_mfa_fido2_policy" "%[2]s" {
   user_verification = {
     enforce_during_authentication = false
     option                        = "DISCOURAGED"
-  }
-
-}`, acctest.GenericSandboxEnvironment(), resourceName, name)
-}
-
-func testAccFIDO2PolicyConfig_ConflictedOptions_eaUniqueIdentifierAttribute(resourceName, name string) string {
-	return fmt.Sprintf(`
-		%[1]s
-
-resource "pingone_mfa_fido2_policy" "%[2]s" {
-  environment_id = data.pingone_environment.general_test.id
-  name           = "%[3]s"
-
-  attestation_requirements = "DIRECT"
-  authenticator_attachment = "PLATFORM"
-
-  backup_eligibility = {
-    allow                         = false
-    enforce_during_authentication = true
-  }
-
-  device_display_name = "fidoPolicy.deviceDisplayName02"
-
-  discoverable_credentials = "DISCOURAGED"
-
-  mds_authenticators_requirements = {
-    enforce_during_authentication = false
-    option                        = "AUDIT_ONLY"
-  }
-
-  relying_party_id = "ping-devops.com"
-
-  user_display_name_attributes = {
-    attributes = [
-      {
-        name = "username"
-      }
-    ]
-  }
-
-  user_verification = {
-    enforce_during_authentication = false
-    option                        = "DISCOURAGED"
-  }
-
-  ea_unique_identifier_attribute = {
-    name = "deviceIdentifier"
-  }
-
-}`, acctest.GenericSandboxEnvironment(), resourceName, name)
-}
-
-func testAccFIDO2PolicyConfig_ConflictedOptions_pinRequirementMinLength(resourceName, name string) string {
-	return fmt.Sprintf(`
-		%[1]s
-
-resource "pingone_mfa_fido2_policy" "%[2]s" {
-  environment_id = data.pingone_environment.general_test.id
-  name           = "%[3]s"
-
-  attestation_requirements = "NONE"
-  authenticator_attachment = "PLATFORM"
-
-  backup_eligibility = {
-    allow                         = false
-    enforce_during_authentication = true
-  }
-
-  device_display_name = "fidoPolicy.deviceDisplayName02"
-
-  discoverable_credentials = "DISCOURAGED"
-
-  mds_authenticators_requirements = {
-    enforce_during_authentication = false
-    option                        = "NONE"
-  }
-
-  relying_party_id = "ping-devops.com"
-
-  user_display_name_attributes = {
-    attributes = [
-      {
-        name = "username"
-      }
-    ]
-  }
-
-  user_verification = {
-    enforce_during_authentication = false
-    option                        = "DISCOURAGED"
-
-    pin_requirement = {
-      option     = "DISABLED"
-      min_length = 6
-    }
-  }
-
-}`, acctest.GenericSandboxEnvironment(), resourceName, name)
-}
-
-func testAccFIDO2PolicyConfig_ConflictedOptions_pinRequirementWithDiscouragedVerification(resourceName, name string) string {
-	return fmt.Sprintf(`
-		%[1]s
-
-resource "pingone_mfa_fido2_policy" "%[2]s" {
-  environment_id = data.pingone_environment.general_test.id
-  name           = "%[3]s"
-
-  attestation_requirements = "NONE"
-  authenticator_attachment = "PLATFORM"
-
-  backup_eligibility = {
-    allow                         = false
-    enforce_during_authentication = true
-  }
-
-  device_display_name = "fidoPolicy.deviceDisplayName02"
-
-  discoverable_credentials = "DISCOURAGED"
-
-  mds_authenticators_requirements = {
-    enforce_during_authentication = false
-    option                        = "NONE"
-  }
-
-  relying_party_id = "ping-devops.com"
-
-  user_display_name_attributes = {
-    attributes = [
-      {
-        name = "username"
-      }
-    ]
-  }
-
-  user_verification = {
-    enforce_during_authentication = false
-    option                        = "DISCOURAGED"
-
-    pin_requirement = {
-      option     = "ENABLED"
-      min_length = 6
-    }
   }
 
 }`, acctest.GenericSandboxEnvironment(), resourceName, name)

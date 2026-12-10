@@ -359,19 +359,8 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 			},
 
 			"default": schema.BoolAttribute{
-				Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that describes whether this policy should serve as the default FIDO policy.  Note that the default policy cannot be changed to a non-default policy; instead, designate a new policy as the default.  If not configured, the value defaults to `false` on create and the current value is retained on update.").Description,
-				Optional:    true,
+				Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that describes whether this policy should serve as the default FIDO policy.").Description,
 				Computed:    true,
-
-				PlanModifiers: []planmodifier.Bool{
-					// No schema Default: when the attribute is omitted, the plan
-					// must fall back to the prior state value on update.  Sending
-					// `false` for an omitted value would have the API reject
-					// updates to the environment's default policy (the default
-					// policy cannot be demoted).  The expand() function sends
-					// `false` on create when the plan value is unknown.
-					boolplanmodifier.UseNonNullStateForUnknown(),
-				},
 			},
 
 			"aggregate_devices": schema.BoolAttribute{
@@ -697,7 +686,12 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 					"enforce_during_authentication": schema.BoolAttribute{
 						Description:         userVerificationEnforceDuringAuthnDescription.Description,
 						MarkdownDescription: userVerificationEnforceDuringAuthnDescription.MarkdownDescription,
-						Required:            true,
+						Optional:            true,
+						Computed:            true,
+
+						PlanModifiers: []planmodifier.Bool{
+							boolplanmodifier.UseNonNullStateForUnknown(),
+						},
 					},
 
 					"option": schema.StringAttribute{
@@ -1127,12 +1121,13 @@ func (p *FIDO2PolicyResourceModel) expand(ctx context.Context) (*mfa.FIDO2Policy
 	if diags.HasError() {
 		return nil, diags
 	}
-	// The SDK now accepts only `option` in the constructor.  This resource
-	// continues to require enforce_during_authentication for compatibility.
 	userVerification := mfa.NewFIDO2PolicyUserVerification(
 		mfa.EnumFIDO2PolicyUserVerificationOption(userVerificationPlan.Option.ValueString()),
 	)
-	userVerification.SetEnforceDuringAuthentication(userVerificationPlan.EnforceDuringAuthentication.ValueBool())
+
+	if !userVerificationPlan.EnforceDuringAuthentication.IsNull() && !userVerificationPlan.EnforceDuringAuthentication.IsUnknown() {
+		userVerification.SetEnforceDuringAuthentication(userVerificationPlan.EnforceDuringAuthentication.ValueBool())
+	}
 
 	// User verification PIN requirement
 	if !userVerificationPlan.PinRequirement.IsNull() && !userVerificationPlan.PinRequirement.IsUnknown() {
@@ -1238,12 +1233,6 @@ func (p *FIDO2PolicyResourceModel) expand(ctx context.Context) (*mfa.FIDO2Policy
 
 	if !p.Description.IsNull() && !p.Description.IsUnknown() {
 		data.SetDescription(p.Description.ValueString())
-	}
-
-	if !p.Default.IsNull() && !p.Default.IsUnknown() {
-		data.SetDefault(p.Default.ValueBool())
-	} else {
-		data.SetDefault(false)
 	}
 
 	return data, diags

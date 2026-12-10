@@ -1,27 +1,3 @@
 ```release-note:enhancement
-`resource/pingone_mfa_fido2_policy`: Added an `aggregate_devices` attribute to display a single generic FIDO2 option in the device selection list during registration and authentication.
-```
-
-```release-note:enhancement
-`resource/pingone_mfa_fido2_policy`: The `attestation_requirements` attribute now supports the `ENTERPRISE` value to require enterprise attestation, verifying that the authenticator being used was provided by the organization.
-```
-
-```release-note:enhancement
-`resource/pingone_mfa_fido2_policy`: Added an `ea_unique_identifier_attribute` object attribute (with a `name` sub-attribute) to validate authenticators against a PingOne custom user attribute when `attestation_requirements` is `ENTERPRISE`.
-```
-
-```release-note:enhancement
-`resource/pingone_mfa_fido2_policy`: Added a `suffix` attribute to the `user_display_name_attributes` object to append the PingOne environment and/or organization name to the passkey registration popup display name.
-```
-
-```release-note:enhancement
-`resource/pingone_mfa_fido2_policy`: Added a `pin_requirement` object attribute to the `user_verification` object (with `option` and `min_length` sub-attributes) to require a minimum PIN code length for FIDO devices that support user verification via PIN.  When `user_verification.option` is `DISCOURAGED`, `pin_requirement.option` must be `DISABLED` (a constraint enforced by the PingOne API).
-```
-
-```release-note:enhancement
-`resource/pingone_mfa_fido2_policy`: The `default` attribute is now writable, allowing the policy to be designated as the default FIDO policy at creation time.
-```
-
-```release-note:enhancement
-`resource/pingone_mfa_fido2_policy`: Added a `credential_mediation` attribute with `OPTIONAL` (default) and `CONDITIONAL` values to support conditional passkey creation when the required conditions are met.
+`resource/pingone_mfa_fido2_policy`: Added support for the `aggregate_devices`, `credential_mediation`, `ea_unique_identifier_attribute`, `user_display_name_attributes.suffix`, and `user_verification.pin_requirement` fields, and added support for `ENTERPRISE` attestation in `attestation_requirements`.
 ```

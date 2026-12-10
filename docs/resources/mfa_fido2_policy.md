@@ -109,7 +109,6 @@ resource "pingone_mfa_fido2_policy" "my_awesome_fido2_policy" {
 
 - `aggregate_devices` (Boolean) A boolean that specifies whether to aggregate all paired FIDO2 devices into a single generic option in the device selection list during registration and authentication.  When `true`, the text displayed for the single option is the value of the `device_display_name` parameter.
 - `credential_mediation` (String) A string that specifies whether the browser supports conditional mediation for FIDO2 credentials.  Set to `CONDITIONAL` to allow automatic passkey creation when the required conditions are met.  When set to `CONDITIONAL`, `user_verification.option` should be set to `DISCOURAGED`.  Options are `CONDITIONAL`, `OPTIONAL`.  Defaults to `OPTIONAL`.
-- `default` (Boolean) A boolean that describes whether this policy should serve as the default FIDO policy.  Note that the default policy cannot be changed to a non-default policy; instead, designate a new policy as the default.  If not configured, the value defaults to "false" on create and the current value is retained on update.
 - `description` (String) A string that specifies the description of the FIDO2 policy.
 - `ea_unique_identifier_attribute` (Attributes) A single nested object that specifies the custom attribute used to identify authenticators when "attestation_requirements" is set to "ENTERPRISE". (see [below for nested schema](#nestedatt--ea_unique_identifier_attribute))
 - `public_key_credential_hints` (List of String) A list of strings that is used to provide public key credential hints to the browser, to help give priority to the authentication method that the user is most likely to use.  The order of the values in the list is significant, expressing preference order.  Options are `CLIENT_DEVICE`, `HYBRID`, `SECURITY_KEY`.  The values provided should align with the `authenticator_attachment` value: `CLIENT_DEVICE` corresponds to platform authenticators, while `SECURITY_KEY` and `HYBRID` correspond to cross-platform authenticators.  If hints from both categories are required, set `authenticator_attachment` to `BOTH`.
@@ -117,6 +116,7 @@ resource "pingone_mfa_fido2_policy" "my_awesome_fido2_policy" {
 
 ### Read-Only
 
+- `default` (Boolean) A boolean that describes whether this policy should serve as the default FIDO policy.
 - `id` (String) The ID of this resource.
 
 <a id="nestedatt--backup_eligibility"></a>
@@ -183,11 +183,11 @@ Required:
 
 Required:
 
-- `enforce_during_authentication` (Boolean) A boolean that specifies whether device characteristics related to user verification are to be checked again at each authentication attempt. Set to `true` if you want the device characteristics related to user verification to be checked again at each authentication attempt and not just once during registration. Set to `false` to have them checked only at registration.
 - `option` (String) A string that specifies the type of user verification to perform.  Options are `DISCOURAGED`, `PREFERRED`, `REQUIRED`.  Options are `DISCOURAGED` (user verification is not required, even when supported by the FIDO device. In cases where user verification is required by the FIDO device itself, this setting does not override the device setting), `PREFERRED` (user verification is required if the user's FIDO device supports it, but is not required if the user's device does not support it), `REQUIRED` (only FIDO devices supporting user verification can be used).  For usernameless flows, only FIDO devices supporting user verification can be used, regardless of the value configured in this parameter.
 
 Optional:
 
+- `enforce_during_authentication` (Boolean) A boolean that specifies whether device characteristics related to user verification are to be checked again at each authentication attempt. Set to `true` if you want the device characteristics related to user verification to be checked again at each authentication attempt and not just once during registration. Set to `false` to have them checked only at registration.
 - `pin_requirement` (Attributes) A single nested object that specifies the PIN requirements, used to set a minimum PIN code length for devices that support user verification via PIN. (see [below for nested schema](#nestedatt--user_verification--pin_requirement))
 
 <a id="nestedatt--user_verification--pin_requirement"></a>
