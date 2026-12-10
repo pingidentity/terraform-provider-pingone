@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int32default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectdefault"
@@ -48,11 +49,14 @@ type FIDO2PolicyResourceModel struct {
 	Name                          types.String                 `tfsdk:"name"`
 	Description                   types.String                 `tfsdk:"description"`
 	Default                       types.Bool                   `tfsdk:"default"`
+	AggregateDevices              types.Bool                   `tfsdk:"aggregate_devices"`
 	AttestationRequirements       types.String                 `tfsdk:"attestation_requirements"`
 	AuthenticatorAttachment       types.String                 `tfsdk:"authenticator_attachment"`
+	CredentialMediation           types.String                 `tfsdk:"credential_mediation"`
 	BackupEligibility             types.Object                 `tfsdk:"backup_eligibility"`
 	DeviceDisplayName             types.String                 `tfsdk:"device_display_name"`
 	DiscoverableCredentials       types.String                 `tfsdk:"discoverable_credentials"`
+	EaUniqueIdentifierAttribute   types.Object                 `tfsdk:"ea_unique_identifier_attribute"`
 	MdsAuthenticatorsRequirements types.Object                 `tfsdk:"mds_authenticators_requirements"`
 	PublicKeyCredentialHints      types.List                   `tfsdk:"public_key_credential_hints"`
 	RelyingPartyId                types.String                 `tfsdk:"relying_party_id"`
@@ -66,6 +70,10 @@ type FIDO2PolicyBackupEligibilityResourceModel struct {
 	EnforceDuringAuthentication types.Bool `tfsdk:"enforce_during_authentication"`
 }
 
+type FIDO2PolicyEaUniqueIdentifierAttributeResourceModel struct {
+	Name types.String `tfsdk:"name"`
+}
+
 type FIDO2PolicyMdsAuthenticatorsRequirementsResourceModel struct {
 	AllowedAuthenticatorIDs     types.Set    `tfsdk:"allowed_authenticator_ids"`
 	EnforceDuringAuthentication types.Bool   `tfsdk:"enforce_during_authentication"`
@@ -73,7 +81,8 @@ type FIDO2PolicyMdsAuthenticatorsRequirementsResourceModel struct {
 }
 
 type FIDO2PolicyUserDisplayNameAttributesResourceModel struct {
-	Attributes types.List `tfsdk:"attributes"`
+	Attributes types.List   `tfsdk:"attributes"`
+	Suffix     types.String `tfsdk:"suffix"`
 }
 
 type FIDO2PolicyUserDisplayNameAttributesAttributesResourceModel struct {
@@ -93,6 +102,12 @@ type FIDO2PolicyUserPresenceTimeoutResourceModel struct {
 type FIDO2PolicyUserVerificationResourceModel struct {
 	EnforceDuringAuthentication types.Bool   `tfsdk:"enforce_during_authentication"`
 	Option                      types.String `tfsdk:"option"`
+	PinRequirement              types.Object `tfsdk:"pin_requirement"`
+}
+
+type FIDO2PolicyUserVerificationPinRequirementResourceModel struct {
+	MinLength types.Int32  `tfsdk:"min_length"`
+	Option    types.String `tfsdk:"option"`
 }
 
 var (
@@ -107,8 +122,13 @@ var (
 		"option":                        types.StringType,
 	}
 
+	fido2PolicyEaUniqueIdentifierAttributeTFObjectTypes = map[string]attr.Type{
+		"name": types.StringType,
+	}
+
 	fido2PolicyUserDisplayNameAttributesTFObjectTypes = map[string]attr.Type{
 		"attributes": types.ListType{ElemType: types.ObjectType{AttrTypes: fido2PolicyUserDisplayNameAttributesAttributesTFObjectTypes}},
+		"suffix":     types.StringType,
 	}
 
 	fido2PolicyUserDisplayNameAttributesAttributesTFObjectTypes = map[string]attr.Type{
@@ -128,6 +148,12 @@ var (
 	fido2PolicyUserVerificationTFObjectTypes = map[string]attr.Type{
 		"enforce_during_authentication": types.BoolType,
 		"option":                        types.StringType,
+		"pin_requirement":               types.ObjectType{AttrTypes: fido2PolicyUserVerificationPinRequirementTFObjectTypes},
+	}
+
+	fido2PolicyUserVerificationPinRequirementTFObjectTypes = map[string]attr.Type{
+		"min_length": types.Int32Type,
+		"option":     types.StringType,
 	}
 )
 
@@ -160,11 +186,16 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 	const attrMaxLifetimeDurationSeconds = 600
 	const attrDefaultUserPresenceTimeoutDuration = 2
 
+	aggregateDevicesDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A boolean that specifies whether to aggregate all paired FIDO2 devices into a single generic option in the device selection list during registration and authentication.  When `true`, the text displayed for the single option is the value of the `device_display_name` parameter.",
+	)
+
 	attestationRequirementsDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		"A string that specifies the level of attestation to apply.",
 	).AllowedValuesComplex(map[string]string{
-		string(mfa.ENUMFIDO2POLICYATTESTATIONREQUIREMENTS_DIRECT): "perform attestation",
-		string(mfa.ENUMFIDO2POLICYATTESTATIONREQUIREMENTS_NONE):   "don't perform attestation",
+		string(mfa.ENUMFIDO2POLICYATTESTATIONREQUIREMENTS_DIRECT):     "perform attestation",
+		string(mfa.ENUMFIDO2POLICYATTESTATIONREQUIREMENTS_NONE):       "don't perform attestation",
+		string(mfa.ENUMFIDO2POLICYATTESTATIONREQUIREMENTS_ENTERPRISE): "require enterprise attestation to verify that the authenticator being used was provided by the organization",
 	}).AppendMarkdownString(fmt.Sprintf("If `%s` is specified, the `mds_authentication_requirements.option` parameter should also be set to `%s`.", mfa.ENUMFIDO2POLICYATTESTATIONREQUIREMENTS_NONE, mfa.ENUMFIDO2POLICYMDSAUTHENTICATOROPTION_NONE))
 
 	authenticatorAttachmentDescription := framework.SchemaAttributeDescriptionFromMarkdown(
@@ -174,6 +205,10 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 		string(mfa.ENUMFIDO2POLICYAUTHENTICATORATTACHMENT_CROSS_PLATFORM): "allow use of cross-platform authenticators, which are external to the accessing device (such as a security key)",
 		string(mfa.ENUMFIDO2POLICYAUTHENTICATORATTACHMENT_BOTH):           "allow both categories of authenticators",
 	})
+
+	credentialMediationDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A string that specifies whether the browser supports conditional mediation for FIDO2 credentials.  Set to `CONDITIONAL` to allow automatic passkey creation when the required conditions are met.  When set to `CONDITIONAL`, `user_verification.option` should be set to `DISCOURAGED`.",
+	).AllowedValuesEnum(mfa.AllowedEnumFIDO2PolicyCredentialMediationEnumValues).DefaultValue(string(mfa.ENUMFIDO2POLICYCREDENTIALMEDIATION_OPTIONAL))
 
 	backupEligibilityAllowDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		"A boolean that specifies whether to allow users to register and authenticate with a device that uses cloud-synced credentials.",
@@ -194,6 +229,10 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 		string(mfa.ENUMFIDO2POLICYDISCOVERABLECREDENTIALS_REQUIRED):    "require the use of discoverable credentials. This option is required for usernameless authentication",
 		string(mfa.ENUMFIDO2POLICYDISCOVERABLECREDENTIALS_PREFERRED):   "use discoverable credentials where possible",
 	})
+
+	eaUniqueIdentifierAttributeNameDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		fmt.Sprintf("The name of a single-value string custom attribute that already exists in the PingOne environment, representing the unique identifier for the authenticator.  If configured, a user's authenticator will be registered only if its identifier matches the value of the custom attribute.  Only applicable when `attestation_requirements` is set to `%s`.", mfa.ENUMFIDO2POLICYATTESTATIONREQUIREMENTS_ENTERPRISE),
+	)
 
 	mdsAuthenticatorRequirementsAllowedAuthenticatorIDsDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		fmt.Sprintf("A set of strings that is used if `option` is set to `%s`, to specify the mdsIdentitfer IDs of authenticators that are allowed in the policy.", mfa.ENUMFIDO2POLICYMDSAUTHENTICATOROPTION_SPECIFIC),
@@ -248,6 +287,14 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 		"The name of a complex attribute's sub attribute in PingOne, for example `given` or `formatted` where the parent object has a name value of `name`.",
 	)
 
+	userDisplayNameAttributesSuffixDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A string that specifies the suffix to append to the display name shown in the popup window displayed when a user adds a passkey as an authentication method.",
+	).AllowedValuesComplex(map[string]string{
+		string(mfa.ENUMFIDO2USERDISPLAYNAMEATTRIBUTESSUFFIX_ENV_NAME):              "append the PingOne environment name",
+		string(mfa.ENUMFIDO2USERDISPLAYNAMEATTRIBUTESSUFFIX_ORG_NAME):              "append the PingOne organization name",
+		string(mfa.ENUMFIDO2USERDISPLAYNAMEATTRIBUTESSUFFIX_ORG_NAME_AND_ENV_NAME): "append both the PingOne organization name and the PingOne environment name",
+	})
+
 	userPresenceTimeoutDescription := framework.SchemaAttributeDescriptionFromMarkdown("A single nested object that specifies the user presence timeout settings, used to control the amount of time a user has to perform a user presence gesture with their FIDO device. If not provided, defaults to 2 minutes.")
 
 	userPresenceTimeoutDurationDescription := framework.SchemaAttributeDescriptionFromMarkdown(
@@ -269,6 +316,22 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 		string(mfa.ENUMFIDO2POLICYUSERVERIFICATIONOPTION_DISCOURAGED): "user verification is not required, even when supported by the FIDO device. In cases where user verification is required by the FIDO device itself, this setting does not override the device setting",
 		string(mfa.ENUMFIDO2POLICYUSERVERIFICATIONOPTION_PREFERRED):   "user verification is required if the user's FIDO device supports it, but is not required if the user's device does not support it",
 	}).AppendMarkdownString("For usernameless flows, only FIDO devices supporting user verification can be used, regardless of the value configured in this parameter.")
+
+	userVerificationPinRequirementDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A single nested object that specifies the PIN requirements, used to set a minimum PIN code length for devices that support user verification via PIN.",
+	)
+
+	userVerificationPinRequirementMinLengthDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		fmt.Sprintf("The minimum length of the PIN code.  Only applicable when `option` is set to `%s` or `%s`.", mfa.ENUMFIDO2POLICYPINREQUIREMENTOPTION_ENABLED, mfa.ENUMFIDO2POLICYPINREQUIREMENTOPTION_OPTIONAL),
+	)
+
+	userVerificationPinRequirementOptionDescription := framework.SchemaAttributeDescriptionFromMarkdown(
+		"A string that specifies whether a PIN code is required for user verification on FIDO devices.",
+	).AllowedValuesEnum(mfa.AllowedEnumFIDO2PolicyPinRequirementOptionEnumValues).AllowedValuesComplex(map[string]string{
+		string(mfa.ENUMFIDO2POLICYPINREQUIREMENTOPTION_DISABLED): "PIN code length is not checked",
+		string(mfa.ENUMFIDO2POLICYPINREQUIREMENTOPTION_ENABLED):  "for devices that return the PIN code length, the code is checked to verify that it meets the minimum length configured via `min_length`; for devices that don't return PIN code length, authentication fails",
+		string(mfa.ENUMFIDO2POLICYPINREQUIREMENTOPTION_OPTIONAL): "for devices that return the PIN code length, the code is checked to verify that it meets the minimum length configured via `min_length`; for devices that don't return PIN code length, the check is not carried out",
+	}).AppendMarkdownString(fmt.Sprintf("If the `user_verification.option` parameter is set to `%s`, this parameter must be set to `%s` (or the `pin_requirement` object omitted), as PIN code checking is a form of user verification.", mfa.ENUMFIDO2POLICYUSERVERIFICATIONOPTION_DISCOURAGED, mfa.ENUMFIDO2POLICYPINREQUIREMENTOPTION_DISABLED))
 
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
@@ -296,8 +359,28 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 			},
 
 			"default": schema.BoolAttribute{
-				Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that describes whether this policy should serve as the default FIDO policy.").Description,
+				Description: framework.SchemaAttributeDescriptionFromMarkdown("A boolean that describes whether this policy should serve as the default FIDO policy.  Note that the default policy cannot be changed to a non-default policy; instead, designate a new policy as the default.  If not configured, the value defaults to `false` on create and the current value is retained on update.").Description,
+				Optional:    true,
 				Computed:    true,
+
+				PlanModifiers: []planmodifier.Bool{
+					// No schema Default: when the attribute is omitted, the plan
+					// must fall back to the prior state value on update.  Sending
+					// `false` for an omitted value would have the API reject
+					// updates to the environment's default policy (the default
+					// policy cannot be demoted).  The expand() function sends
+					// `false` on create when the plan value is unknown.
+					boolplanmodifier.UseNonNullStateForUnknown(),
+				},
+			},
+
+			"aggregate_devices": schema.BoolAttribute{
+				Description:         aggregateDevicesDescription.Description,
+				MarkdownDescription: aggregateDevicesDescription.MarkdownDescription,
+				Optional:            true,
+				Computed:            true,
+
+				Default: booldefault.StaticBool(false),
 
 				PlanModifiers: []planmodifier.Bool{
 					boolplanmodifier.UseNonNullStateForUnknown(),
@@ -326,6 +409,19 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 
 				Validators: []validator.String{
 					stringvalidator.OneOf(utils.EnumSliceToStringSlice(mfa.AllowedEnumFIDO2PolicyAuthenticatorAttachmentEnumValues)...),
+				},
+			},
+
+			"credential_mediation": schema.StringAttribute{
+				Description:         credentialMediationDescription.Description,
+				MarkdownDescription: credentialMediationDescription.MarkdownDescription,
+				Optional:            true,
+				Computed:            true,
+
+				Default: stringdefault.StaticString(string(mfa.ENUMFIDO2POLICYCREDENTIALMEDIATION_OPTIONAL)),
+
+				Validators: []validator.String{
+					stringvalidator.OneOf(utils.EnumSliceToStringSlice(mfa.AllowedEnumFIDO2PolicyCredentialMediationEnumValues)...),
 				},
 			},
 
@@ -366,6 +462,23 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 
 				Validators: []validator.String{
 					stringvalidator.OneOf(utils.EnumSliceToStringSlice(mfa.AllowedEnumFIDO2PolicyDiscoverableCredentialsEnumValues)...),
+				},
+			},
+
+			"ea_unique_identifier_attribute": schema.SingleNestedAttribute{
+				Description: framework.SchemaAttributeDescriptionFromMarkdown(fmt.Sprintf("A single nested object that specifies the custom attribute used to identify authenticators when `attestation_requirements` is set to `%s`.", mfa.ENUMFIDO2POLICYATTESTATIONREQUIREMENTS_ENTERPRISE)).Description,
+				Optional:    true,
+
+				Attributes: map[string]schema.Attribute{
+					"name": schema.StringAttribute{
+						Description:         eaUniqueIdentifierAttributeNameDescription.Description,
+						MarkdownDescription: eaUniqueIdentifierAttributeNameDescription.MarkdownDescription,
+						Required:            true,
+
+						Validators: []validator.String{
+							stringvalidator.LengthAtLeast(attrMinLength),
+						},
+					},
 				},
 			},
 
@@ -508,6 +621,16 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 							listvalidatormfa.FIDO2UserDisplayNameAttributeContainsUsername(),
 						},
 					},
+
+					"suffix": schema.StringAttribute{
+						Description:         userDisplayNameAttributesSuffixDescription.Description,
+						MarkdownDescription: userDisplayNameAttributesSuffixDescription.MarkdownDescription,
+						Optional:            true,
+
+						Validators: []validator.String{
+							stringvalidator.OneOf(utils.EnumSliceToStringSlice(mfa.AllowedEnumFIDO2UserDisplayNameAttributesSuffixEnumValues)...),
+						},
+					},
 				},
 			},
 
@@ -584,6 +707,34 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 
 						Validators: []validator.String{
 							stringvalidator.OneOf(utils.EnumSliceToStringSlice(mfa.AllowedEnumFIDO2PolicyUserVerificationOptionEnumValues)...),
+						},
+					},
+
+					"pin_requirement": schema.SingleNestedAttribute{
+						Description:         userVerificationPinRequirementDescription.Description,
+						MarkdownDescription: userVerificationPinRequirementDescription.MarkdownDescription,
+						Optional:            true,
+
+						Attributes: map[string]schema.Attribute{
+							"min_length": schema.Int32Attribute{
+								Description:         userVerificationPinRequirementMinLengthDescription.Description,
+								MarkdownDescription: userVerificationPinRequirementMinLengthDescription.MarkdownDescription,
+								Optional:            true,
+
+								Validators: []validator.Int32{
+									int32validator.AtLeast(1),
+								},
+							},
+
+							"option": schema.StringAttribute{
+								Description:         userVerificationPinRequirementOptionDescription.Description,
+								MarkdownDescription: userVerificationPinRequirementOptionDescription.MarkdownDescription,
+								Required:            true,
+
+								Validators: []validator.String{
+									stringvalidator.OneOf(utils.EnumSliceToStringSlice(mfa.AllowedEnumFIDO2PolicyPinRequirementOptionEnumValues)...),
+								},
+							},
 						},
 					},
 				},
@@ -960,6 +1111,13 @@ func (p *FIDO2PolicyResourceModel) expand(ctx context.Context) (*mfa.FIDO2Policy
 		attributes,
 	)
 
+	// User display name attributes suffix
+	if !userDisplayNameAttributesPlan.Suffix.IsNull() && !userDisplayNameAttributesPlan.Suffix.IsUnknown() {
+		userDisplayNameAttributes.SetSuffix(
+			mfa.EnumFIDO2UserDisplayNameAttributesSuffix(userDisplayNameAttributesPlan.Suffix.ValueString()),
+		)
+	}
+
 	// User verification
 	var userVerificationPlan FIDO2PolicyUserVerificationResourceModel
 	diags.Append(p.UserVerification.As(ctx, &userVerificationPlan, basetypes.ObjectAsOptions{
@@ -969,10 +1127,34 @@ func (p *FIDO2PolicyResourceModel) expand(ctx context.Context) (*mfa.FIDO2Policy
 	if diags.HasError() {
 		return nil, diags
 	}
+	// The SDK now accepts only `option` in the constructor.  This resource
+	// continues to require enforce_during_authentication for compatibility.
 	userVerification := mfa.NewFIDO2PolicyUserVerification(
-		userVerificationPlan.EnforceDuringAuthentication.ValueBool(),
 		mfa.EnumFIDO2PolicyUserVerificationOption(userVerificationPlan.Option.ValueString()),
 	)
+	userVerification.SetEnforceDuringAuthentication(userVerificationPlan.EnforceDuringAuthentication.ValueBool())
+
+	// User verification PIN requirement
+	if !userVerificationPlan.PinRequirement.IsNull() && !userVerificationPlan.PinRequirement.IsUnknown() {
+		var pinRequirementPlan FIDO2PolicyUserVerificationPinRequirementResourceModel
+		diags.Append(userVerificationPlan.PinRequirement.As(ctx, &pinRequirementPlan, basetypes.ObjectAsOptions{
+			UnhandledNullAsEmpty:    false,
+			UnhandledUnknownAsEmpty: false,
+		})...)
+		if diags.HasError() {
+			return nil, diags
+		}
+
+		pinRequirement := mfa.NewFIDO2PolicyUserVerificationPinRequirement(
+			mfa.EnumFIDO2PolicyPinRequirementOption(pinRequirementPlan.Option.ValueString()),
+		)
+
+		if !pinRequirementPlan.MinLength.IsNull() && !pinRequirementPlan.MinLength.IsUnknown() {
+			pinRequirement.SetMinLength(pinRequirementPlan.MinLength.ValueInt32())
+		}
+
+		userVerification.SetPinRequirement(*pinRequirement)
+	}
 
 	// Main object
 	data := mfa.NewFIDO2Policy(
@@ -1008,6 +1190,33 @@ func (p *FIDO2PolicyResourceModel) expand(ctx context.Context) (*mfa.FIDO2Policy
 		}
 
 		data.SetPublicKeyCredentialHints(publicKeyCredentialHintsList)
+	}
+
+	// Credential mediation
+	if !p.CredentialMediation.IsNull() && !p.CredentialMediation.IsUnknown() {
+		data.SetCredentialMediation(mfa.EnumFIDO2PolicyCredentialMediation(p.CredentialMediation.ValueString()))
+	}
+
+	// EA unique identifier attribute
+	if !p.EaUniqueIdentifierAttribute.IsNull() && !p.EaUniqueIdentifierAttribute.IsUnknown() {
+		var eaUniqueIdentifierAttributePlan FIDO2PolicyEaUniqueIdentifierAttributeResourceModel
+		diags.Append(p.EaUniqueIdentifierAttribute.As(ctx, &eaUniqueIdentifierAttributePlan, basetypes.ObjectAsOptions{
+			UnhandledNullAsEmpty:    false,
+			UnhandledUnknownAsEmpty: false,
+		})...)
+		if diags.HasError() {
+			return nil, diags
+		}
+
+		eaUniqueIdentifierAttribute := mfa.NewFIDO2PolicyEaUniqueIdentifierAttribute()
+		eaUniqueIdentifierAttribute.SetName(eaUniqueIdentifierAttributePlan.Name.ValueString())
+
+		data.SetEaUniqueIdentifierAttribute(*eaUniqueIdentifierAttribute)
+	}
+
+	// Aggregate devices
+	if !p.AggregateDevices.IsNull() && !p.AggregateDevices.IsUnknown() {
+		data.SetAggregateDevices(p.AggregateDevices.ValueBool())
 	}
 
 	// User presence timeout
@@ -1058,6 +1267,12 @@ func (p *FIDO2PolicyResourceModel) toState(apiObject *mfa.FIDO2Policy) diag.Diag
 	p.Name = framework.StringOkToTF(apiObject.GetNameOk())
 	p.Description = framework.StringOkToTF(apiObject.GetDescriptionOk())
 	p.Default = framework.BoolOkToTF(apiObject.GetDefaultOk())
+
+	p.AggregateDevices = types.BoolValue(false)
+	if v, ok := apiObject.GetAggregateDevicesOk(); ok {
+		p.AggregateDevices = types.BoolValue(*v)
+	}
+
 	p.AttestationRequirements = framework.EnumOkToTF(apiObject.GetAttestationRequirementsOk())
 	p.AuthenticatorAttachment = framework.EnumOkToTF(apiObject.GetAuthenticatorAttachmentOk())
 
@@ -1066,6 +1281,10 @@ func (p *FIDO2PolicyResourceModel) toState(apiObject *mfa.FIDO2Policy) diag.Diag
 
 	p.DeviceDisplayName = framework.StringOkToTF(apiObject.GetDeviceDisplayNameOk())
 	p.DiscoverableCredentials = framework.EnumOkToTF(apiObject.GetDiscoverableCredentialsOk())
+	p.CredentialMediation = framework.EnumOkToTF(apiObject.GetCredentialMediationOk())
+
+	p.EaUniqueIdentifierAttribute, d = toStateEaUniqueIdentifierAttribute(apiObject.GetEaUniqueIdentifierAttributeOk())
+	diags.Append(d...)
 
 	p.MdsAuthenticatorsRequirements, d = toStateMdsAuthenticatorsRequirements(apiObject.GetMdsAuthenticatorsRequirementsOk())
 	diags.Append(d...)
@@ -1149,6 +1368,7 @@ func toStateUserDisplayNameAttributes(apiObject *mfa.FIDO2PolicyUserDisplayNameA
 
 	o := map[string]attr.Value{
 		"attributes": attributesList,
+		"suffix":     framework.EnumOkToTF(apiObject.GetSuffixOk()),
 	}
 
 	objValue, d := types.ObjectValue(fido2PolicyUserDisplayNameAttributesTFObjectTypes, o)
@@ -1240,12 +1460,51 @@ func toStateUserVerification(apiObject *mfa.FIDO2PolicyUserVerification, ok bool
 		return types.ObjectNull(fido2PolicyUserVerificationTFObjectTypes), nil
 	}
 
+	pinRequirement, d := toStateUserVerificationPinRequirement(apiObject.GetPinRequirementOk())
+	diags.Append(d...)
+
 	o := map[string]attr.Value{
 		"enforce_during_authentication": framework.BoolOkToTF(apiObject.GetEnforceDuringAuthenticationOk()),
 		"option":                        framework.EnumOkToTF(apiObject.GetOptionOk()),
+		"pin_requirement":               pinRequirement,
 	}
 
 	objValue, d := types.ObjectValue(fido2PolicyUserVerificationTFObjectTypes, o)
+	diags.Append(d...)
+
+	return objValue, diags
+}
+
+func toStateUserVerificationPinRequirement(apiObject *mfa.FIDO2PolicyUserVerificationPinRequirement, ok bool) (types.Object, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if !ok || apiObject == nil {
+		return types.ObjectNull(fido2PolicyUserVerificationPinRequirementTFObjectTypes), nil
+	}
+
+	o := map[string]attr.Value{
+		"min_length": framework.Int32OkToTF(apiObject.GetMinLengthOk()),
+		"option":     framework.EnumOkToTF(apiObject.GetOptionOk()),
+	}
+
+	objValue, d := types.ObjectValue(fido2PolicyUserVerificationPinRequirementTFObjectTypes, o)
+	diags.Append(d...)
+
+	return objValue, diags
+}
+
+func toStateEaUniqueIdentifierAttribute(apiObject *mfa.FIDO2PolicyEaUniqueIdentifierAttribute, ok bool) (types.Object, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if !ok || apiObject == nil {
+		return types.ObjectNull(fido2PolicyEaUniqueIdentifierAttributeTFObjectTypes), nil
+	}
+
+	o := map[string]attr.Value{
+		"name": framework.StringOkToTF(apiObject.GetNameOk()),
+	}
+
+	objValue, d := types.ObjectValue(fido2PolicyEaUniqueIdentifierAttributeTFObjectTypes, o)
 	diags.Append(d...)
 
 	return objValue, diags

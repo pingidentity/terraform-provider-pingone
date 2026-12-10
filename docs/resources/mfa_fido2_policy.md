@@ -20,8 +20,10 @@ resource "pingone_mfa_fido2_policy" "my_awesome_fido2_policy" {
   environment_id = pingone_environment.my_environment.id
   name           = "My awesome FIDO2 policy"
 
+  aggregate_devices        = true
   attestation_requirements = "DIRECT"
   authenticator_attachment = "BOTH"
+  credential_mediation     = "OPTIONAL"
 
   backup_eligibility = {
     allow                         = true
@@ -71,11 +73,17 @@ resource "pingone_mfa_fido2_policy" "my_awesome_fido2_policy" {
         name = "username"
       }
     ]
+    suffix = "ORG_NAME_AND_ENV_NAME"
   }
 
   user_verification = {
     enforce_during_authentication = true
     option                        = "REQUIRED"
+
+    pin_requirement = {
+      option     = "OPTIONAL"
+      min_length = 6
+    }
   }
 }
 ```
@@ -85,7 +93,7 @@ resource "pingone_mfa_fido2_policy" "my_awesome_fido2_policy" {
 
 ### Required
 
-- `attestation_requirements` (String) A string that specifies the level of attestation to apply.  Options are `DIRECT` (perform attestation), `NONE` (don't perform attestation).  If `NONE` is specified, the `mds_authentication_requirements.option` parameter should also be set to `NONE`.
+- `attestation_requirements` (String) A string that specifies the level of attestation to apply.  Options are `DIRECT` (perform attestation), `ENTERPRISE` (require enterprise attestation to verify that the authenticator being used was provided by the organization), `NONE` (don't perform attestation).  If `NONE` is specified, the `mds_authentication_requirements.option` parameter should also be set to `NONE`.
 - `authenticator_attachment` (String) A string that specifies the types of authenticators that are allowed.  Options are `BOTH` (allow both categories of authenticators), `CROSS_PLATFORM` (allow use of cross-platform authenticators, which are external to the accessing device (such as a security key)), `PLATFORM` (only allow the use of FIDO device authenticators that contain an internal authenticator (such as a face or fingerprint scanner)).
 - `backup_eligibility` (Attributes) A single nested object that contains settings used to control whether users should be allowed to register and authenticate with a device that uses cloud-synced credentials, such as a passkey. (see [below for nested schema](#nestedatt--backup_eligibility))
 - `device_display_name` (String) The name to display for the device in registration and authentication windows. Can be up to 100 characters. If you want to use translatable text (configured for each language under **Languages** in the Admin Console), you can use any of the keys listed on the `FIDO Policy` page of the `Self-Service` module and the `Sign On Policy` module. The value of the parameter should include only the part of the key name that comes after the module name, for example, `fidoPolicy.deviceDisplayName01` or `fidoPolicy.deviceDisplayName07`. See each language under the **Languages** section of the admin console UI for the full list of keys. For more information on translatable keys, see [Modifying translatable keys](https://docs.pingidentity.com/access/sources/dita/topic?category=p1&resourceid=pingone_modifying_translatable_keys) in the PingOne documentation.
@@ -99,13 +107,16 @@ resource "pingone_mfa_fido2_policy" "my_awesome_fido2_policy" {
 
 ### Optional
 
+- `aggregate_devices` (Boolean) A boolean that specifies whether to aggregate all paired FIDO2 devices into a single generic option in the device selection list during registration and authentication.  When `true`, the text displayed for the single option is the value of the `device_display_name` parameter.
+- `credential_mediation` (String) A string that specifies whether the browser supports conditional mediation for FIDO2 credentials.  Set to `CONDITIONAL` to allow automatic passkey creation when the required conditions are met.  When set to `CONDITIONAL`, `user_verification.option` should be set to `DISCOURAGED`.  Options are `CONDITIONAL`, `OPTIONAL`.  Defaults to `OPTIONAL`.
+- `default` (Boolean) A boolean that describes whether this policy should serve as the default FIDO policy.  Note that the default policy cannot be changed to a non-default policy; instead, designate a new policy as the default.  If not configured, the value defaults to "false" on create and the current value is retained on update.
 - `description` (String) A string that specifies the description of the FIDO2 policy.
+- `ea_unique_identifier_attribute` (Attributes) A single nested object that specifies the custom attribute used to identify authenticators when "attestation_requirements" is set to "ENTERPRISE". (see [below for nested schema](#nestedatt--ea_unique_identifier_attribute))
 - `public_key_credential_hints` (List of String) A list of strings that is used to provide public key credential hints to the browser, to help give priority to the authentication method that the user is most likely to use.  The order of the values in the list is significant, expressing preference order.  Options are `CLIENT_DEVICE`, `HYBRID`, `SECURITY_KEY`.  The values provided should align with the `authenticator_attachment` value: `CLIENT_DEVICE` corresponds to platform authenticators, while `SECURITY_KEY` and `HYBRID` correspond to cross-platform authenticators.  If hints from both categories are required, set `authenticator_attachment` to `BOTH`.
 - `user_presence_timeout` (Attributes) A single nested object that specifies the user presence timeout settings, used to control the amount of time a user has to perform a user presence gesture with their FIDO device. If not provided, defaults to 2 minutes. (see [below for nested schema](#nestedatt--user_presence_timeout))
 
 ### Read-Only
 
-- `default` (Boolean) A boolean that describes whether this policy should serve as the default FIDO policy.
 - `id` (String) The ID of this resource.
 
 <a id="nestedatt--backup_eligibility"></a>
@@ -142,6 +153,10 @@ Required:
     - The array must contain the user attribute `username` to ensure that there is at least one non-empty attribute.
     - You can have a maximum of six user attributes in the list. (see [below for nested schema](#nestedatt--user_display_name_attributes--attributes))
 
+Optional:
+
+- `suffix` (String) A string that specifies the suffix to append to the display name shown in the popup window displayed when a user adds a passkey as an authentication method.  Options are `ENV_NAME` (append the PingOne environment name), `ORG_NAME_AND_ENV_NAME` (append both the PingOne organization name and the PingOne environment name), `ORG_NAME` (append the PingOne organization name).
+
 <a id="nestedatt--user_display_name_attributes--attributes"></a>
 ### Nested Schema for `user_display_name_attributes.attributes`
 
@@ -170,6 +185,30 @@ Required:
 
 - `enforce_during_authentication` (Boolean) A boolean that specifies whether device characteristics related to user verification are to be checked again at each authentication attempt. Set to `true` if you want the device characteristics related to user verification to be checked again at each authentication attempt and not just once during registration. Set to `false` to have them checked only at registration.
 - `option` (String) A string that specifies the type of user verification to perform.  Options are `DISCOURAGED`, `PREFERRED`, `REQUIRED`.  Options are `DISCOURAGED` (user verification is not required, even when supported by the FIDO device. In cases where user verification is required by the FIDO device itself, this setting does not override the device setting), `PREFERRED` (user verification is required if the user's FIDO device supports it, but is not required if the user's device does not support it), `REQUIRED` (only FIDO devices supporting user verification can be used).  For usernameless flows, only FIDO devices supporting user verification can be used, regardless of the value configured in this parameter.
+
+Optional:
+
+- `pin_requirement` (Attributes) A single nested object that specifies the PIN requirements, used to set a minimum PIN code length for devices that support user verification via PIN. (see [below for nested schema](#nestedatt--user_verification--pin_requirement))
+
+<a id="nestedatt--user_verification--pin_requirement"></a>
+### Nested Schema for `user_verification.pin_requirement`
+
+Required:
+
+- `option` (String) A string that specifies whether a PIN code is required for user verification on FIDO devices.  Options are `DISABLED`, `ENABLED`, `OPTIONAL`.  Options are `DISABLED` (PIN code length is not checked), `ENABLED` (for devices that return the PIN code length, the code is checked to verify that it meets the minimum length configured via `min_length`; for devices that don't return PIN code length, authentication fails), `OPTIONAL` (for devices that return the PIN code length, the code is checked to verify that it meets the minimum length configured via `min_length`; for devices that don't return PIN code length, the check is not carried out).  If the `user_verification.option` parameter is set to `DISCOURAGED`, this parameter must be set to `DISABLED` (or the `pin_requirement` object omitted), as PIN code checking is a form of user verification.
+
+Optional:
+
+- `min_length` (Number) The minimum length of the PIN code.  Only applicable when `option` is set to `ENABLED` or `OPTIONAL`.
+
+
+
+<a id="nestedatt--ea_unique_identifier_attribute"></a>
+### Nested Schema for `ea_unique_identifier_attribute`
+
+Required:
+
+- `name` (String) The name of a single-value string custom attribute that already exists in the PingOne environment, representing the unique identifier for the authenticator.  If configured, a user's authenticator will be registered only if its identifier matches the value of the custom attribute.  Only applicable when `attestation_requirements` is set to `ENTERPRISE`.
 
 
 <a id="nestedatt--user_presence_timeout"></a>
