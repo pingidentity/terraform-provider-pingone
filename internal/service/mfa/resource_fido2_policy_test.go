@@ -265,6 +265,7 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 		resource.TestCheckNoResourceAttr(resourceFullName, "user_display_name_attributes.suffix"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_presence_timeout.duration", "2"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_presence_timeout.time_unit", "MINUTES"),
+		resource.TestCheckResourceAttr(resourceFullName, "user_verification.enforce_during_authentication", "false"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_verification.option", "DISCOURAGED"),
 		resource.TestCheckNoResourceAttr(resourceFullName, "user_verification.pin_requirement.option"),
 	)
@@ -291,10 +292,7 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 			// Minimal
 			{
 				Config: testAccFIDO2PolicyConfig_Minimal(resourceName, name),
-				Check: resource.ComposeTestCheckFunc(
-					minimalCheck,
-					resource.TestCheckResourceAttr(resourceFullName, "user_verification.enforce_during_authentication", "false"),
-				),
+				Check:  minimalCheck,
 			},
 			{
 				Config:  testAccFIDO2PolicyConfig_Minimal(resourceName, name),
@@ -307,10 +305,7 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 			},
 			{
 				Config: testAccFIDO2PolicyConfig_Minimal(resourceName, name),
-				Check: resource.ComposeTestCheckFunc(
-					minimalCheck,
-					resource.TestCheckResourceAttr(resourceFullName, "user_verification.enforce_during_authentication", "true"),
-				),
+				Check:  minimalCheck,
 			},
 			{
 				Config: testAccFIDO2PolicyConfig_Full(resourceName, name),

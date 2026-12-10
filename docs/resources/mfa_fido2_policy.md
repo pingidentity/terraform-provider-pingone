@@ -187,7 +187,7 @@ Required:
 
 Optional:
 
-- `enforce_during_authentication` (Boolean) A boolean that specifies whether device characteristics related to user verification are to be checked again at each authentication attempt. Set to `true` if you want the device characteristics related to user verification to be checked again at each authentication attempt and not just once during registration. Set to `false` to have them checked only at registration.
+- `enforce_during_authentication` (Boolean) A boolean that specifies whether device characteristics related to user verification are to be checked again at each authentication attempt. Set to `true` if you want the device characteristics related to user verification to be checked again at each authentication attempt and not just once during registration. Set to `false` to have them checked only at registration.  Defaults to `false`.
 - `pin_requirement` (Attributes) A single nested object that specifies the PIN requirements, used to set a minimum PIN code length for devices that support user verification via PIN. (see [below for nested schema](#nestedatt--user_verification--pin_requirement))
 
 <a id="nestedatt--user_verification--pin_requirement"></a>

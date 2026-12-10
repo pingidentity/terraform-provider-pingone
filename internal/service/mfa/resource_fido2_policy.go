@@ -307,7 +307,7 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 
 	userVerificationEnforceDuringAuthnDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		"A boolean that specifies whether device characteristics related to user verification are to be checked again at each authentication attempt. Set to `true` if you want the device characteristics related to user verification to be checked again at each authentication attempt and not just once during registration. Set to `false` to have them checked only at registration.",
-	)
+	).DefaultValue("false")
 
 	userVerificationOptionDescription := framework.SchemaAttributeDescriptionFromMarkdown(
 		"A string that specifies the type of user verification to perform.",
@@ -689,9 +689,7 @@ func (r *FIDO2PolicyResource) Schema(ctx context.Context, req resource.SchemaReq
 						Optional:            true,
 						Computed:            true,
 
-						PlanModifiers: []planmodifier.Bool{
-							boolplanmodifier.UseNonNullStateForUnknown(),
-						},
+						Default: booldefault.StaticBool(false),
 					},
 
 					"option": schema.StringAttribute{
@@ -1125,9 +1123,7 @@ func (p *FIDO2PolicyResourceModel) expand(ctx context.Context) (*mfa.FIDO2Policy
 		mfa.EnumFIDO2PolicyUserVerificationOption(userVerificationPlan.Option.ValueString()),
 	)
 
-	if !userVerificationPlan.EnforceDuringAuthentication.IsNull() && !userVerificationPlan.EnforceDuringAuthentication.IsUnknown() {
-		userVerification.SetEnforceDuringAuthentication(userVerificationPlan.EnforceDuringAuthentication.ValueBool())
-	}
+	userVerification.SetEnforceDuringAuthentication(userVerificationPlan.EnforceDuringAuthentication.ValueBool())
 
 	// User verification PIN requirement
 	if !userVerificationPlan.PinRequirement.IsNull() && !userVerificationPlan.PinRequirement.IsUnknown() {
