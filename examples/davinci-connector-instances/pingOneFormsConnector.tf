@@ -251,6 +251,11 @@ resource "pingone_davinci_connector_instance" "pingOneFormsConnector" {
     value = var.pingoneformsconnector_property_section_label_fido2
   }
   property {
+    name  = "sectionLabelPasswordless"
+    type  = "string"
+    value = var.pingoneformsconnector_property_section_label_passwordless
+  }
+  property {
     name  = "sectionLabelPingIDDesktopApp"
     type  = "string"
     value = var.pingoneformsconnector_property_section_label_ping_iddesktop_app

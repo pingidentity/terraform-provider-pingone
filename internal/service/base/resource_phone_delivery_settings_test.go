@@ -296,6 +296,193 @@ func TestAccPhoneDeliverySettings_Custom_Syniverse(t *testing.T) {
 	})
 }
 
+func TestAccPhoneDeliverySettings_Custom_SyniverseChannels(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_phone_delivery_settings.%s", resourceName)
+
+	environmentName := acctest.ResourceNameGenEnvironment()
+
+	licenseID := os.Getenv("PINGONE_LICENSE_ID")
+
+	syniverseChannelsAuthToken := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_AUTH_TOKEN")
+	senderName := resourceName + "-sender"
+	selectedChannelName := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_CHANNEL_NAME")
+	alternateChannelName := os.Getenv("PINGONE_SYNIVERSE_CHANNELS_ALT_CHANNEL_NAME")
+	if alternateChannelName == "" {
+		alternateChannelName = "Voice Channel"
+	}
+
+	check := resource.ComposeTestCheckFunc(
+		resource.TestMatchResourceAttr(resourceFullName, "id", verify.P1ResourceIDRegexpFullString),
+		resource.TestMatchResourceAttr(resourceFullName, "environment_id", verify.P1ResourceIDRegexpFullString),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_type", "CUSTOM_SYNIVERSE_CHANNELS"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "provider_custom"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "provider_custom_twilio"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "provider_custom_syniverse"),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_syniverse_channels.name", senderName),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_syniverse_channels.auth_token", syniverseChannelsAuthToken),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_syniverse_channels.selected_channel_name", selectedChannelName),
+		resource.TestMatchResourceAttr(resourceFullName, "provider_custom_syniverse_channels.channels.#", regexp.MustCompile(`[1-9][0-9]*`)),
+		resource.TestCheckTypeSetElemNestedAttrs(resourceFullName, "provider_custom_syniverse_channels.channels.*", map[string]string{
+			"name":     selectedChannelName,
+			"selected": "true",
+		}),
+		resource.TestMatchResourceAttr(resourceFullName, "created_at", verify.RFC3339Regexp),
+		resource.TestMatchResourceAttr(resourceFullName, "updated_at", verify.RFC3339Regexp),
+	)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			acctest.PreCheckNoBeta(t)
+			acctest.PreCheckNewEnvironment(t)
+			acctest.PreCheckSyniverseChannels(t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		CheckDestroy:             base.PhoneDeliverySettings_CheckDestroy,
+		ErrorCheck:               acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, syniverseChannelsAuthToken, selectedChannelName),
+				Check:  check,
+			},
+			{
+				Config: testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, syniverseChannelsAuthToken, alternateChannelName),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceFullName, "provider_custom_syniverse_channels.selected_channel_name", alternateChannelName),
+					resource.TestCheckTypeSetElemNestedAttrs(resourceFullName, "provider_custom_syniverse_channels.channels.*", map[string]string{
+						"name":     alternateChannelName,
+						"selected": "true",
+					}),
+				),
+			},
+			{
+				ResourceName: resourceFullName,
+				ImportStateIdFunc: func() resource.ImportStateIdFunc {
+					return func(s *terraform.State) (string, error) {
+						rs, ok := s.RootModule().Resources[resourceFullName]
+						if !ok {
+							return "", fmt.Errorf("resource not found: %s", resourceFullName)
+						}
+
+						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
+					}
+				}(),
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"provider_custom_syniverse_channels.auth_token",
+				},
+			},
+			{
+				Config:  testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, syniverseChannelsAuthToken, selectedChannelName),
+				Destroy: true,
+			},
+			// Errors
+			{
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, "unknownauthtoken", selectedChannelName),
+				ExpectError: regexp.MustCompile(`Authentication error`),
+			},
+			{
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, syniverseChannelsAuthToken, resourceName+"-unknownchannel"),
+				ExpectError: regexp.MustCompile(`Invalid selected_channel_name`),
+			},
+		},
+	})
+}
+func TestAccPhoneDeliverySettings_Custom_TwilioMessagingService(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_phone_delivery_settings.%s", resourceName)
+
+	environmentName := acctest.ResourceNameGenEnvironment()
+
+	licenseID := os.Getenv("PINGONE_LICENSE_ID")
+
+	twilioSID := os.Getenv("PINGONE_TWILIO_SID")
+	twilioAuthToken := os.Getenv("PINGONE_TWILIO_AUTH_TOKEN")
+	messagingServiceId := os.Getenv("PINGONE_TWILIO_MESSAGING_SERVICE_ID")
+
+	name := resourceName
+
+	check := resource.ComposeTestCheckFunc(
+		resource.TestMatchResourceAttr(resourceFullName, "id", verify.P1ResourceIDRegexpFullString),
+		resource.TestMatchResourceAttr(resourceFullName, "environment_id", verify.P1ResourceIDRegexpFullString),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_type", "CUSTOM_TWILIO_MESSAGING_SERVICE"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "provider_custom"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "provider_custom_twilio"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "provider_custom_syniverse"),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_messaging_service.sid", twilioSID),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_messaging_service.auth_token", twilioAuthToken),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_messaging_service.name", name),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_messaging_service.selected_messaging_service_id", messagingServiceId),
+		resource.TestCheckTypeSetElemNestedAttrs(resourceFullName, "provider_custom_twilio_messaging_service.messaging_services.*", map[string]string{
+			"messaging_service_id": messagingServiceId,
+			"selected":             "true",
+		}),
+		resource.TestMatchResourceAttr(resourceFullName, "created_at", verify.RFC3339Regexp),
+		resource.TestMatchResourceAttr(resourceFullName, "updated_at", verify.RFC3339Regexp),
+	)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			acctest.PreCheckNoBeta(t)
+			acctest.PreCheckNewEnvironment(t)
+			acctest.PreCheckTwilioMessagingService(t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		CheckDestroy:             base.PhoneDeliverySettings_CheckDestroy,
+		ErrorCheck:               acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPhoneDeliverySettingsConfig_Custom_TwilioMessagingService(environmentName, licenseID, resourceName, name, twilioSID, twilioAuthToken, messagingServiceId),
+				Check:  check,
+			},
+			{
+				ResourceName: resourceFullName,
+				ImportStateIdFunc: func() resource.ImportStateIdFunc {
+					return func(s *terraform.State) (string, error) {
+						rs, ok := s.RootModule().Resources[resourceFullName]
+						if !ok {
+							return "", fmt.Errorf("resource not found: %s", resourceFullName)
+						}
+
+						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
+					}
+				}(),
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"provider_custom_twilio_messaging_service.auth_token",
+				},
+			},
+			{
+				Config:  testAccPhoneDeliverySettingsConfig_Custom_TwilioMessagingService(environmentName, licenseID, resourceName, name, twilioSID, twilioAuthToken, messagingServiceId),
+				Destroy: true,
+			},
+			// Errors
+			{
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_TwilioMessagingService(environmentName, licenseID, resourceName, name, "unknownsid", twilioAuthToken, messagingServiceId),
+				ExpectError: regexp.MustCompile(`Authentication error`),
+			},
+			{
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_TwilioMessagingService(environmentName, licenseID, resourceName, name, twilioSID, "unknownauthtoken", messagingServiceId),
+				ExpectError: regexp.MustCompile(`Authentication error`),
+			},
+			{
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_TwilioMessagingService(environmentName, licenseID, resourceName, name, twilioSID, twilioAuthToken, "MGunknownmessagingservice"),
+				ExpectError: regexp.MustCompile(`Messaging service not found`),
+			},
+		},
+	})
+}
+
 func TestAccPhoneDeliverySettings_Custom(t *testing.T) {
 	t.Parallel()
 
@@ -782,6 +969,38 @@ resource "pingone_phone_delivery_settings" "%[3]s" {
 }`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, syniverseAuthToken, number)
 }
 
+func testAccPhoneDeliverySettingsConfig_Custom_SyniverseChannels(environmentName, licenseID, resourceName, senderName, syniverseChannelsAuthToken, selectedChannelName string) string {
+	return fmt.Sprintf(`
+		%[1]s
+
+resource "pingone_phone_delivery_settings" "%[3]s" {
+  environment_id = pingone_environment.%[2]s.id
+
+  provider_custom_syniverse_channels = {
+    name                  = "%[4]s"
+    auth_token            = "%[5]s"
+    selected_channel_name = "%[6]s"
+  }
+}`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, senderName, syniverseChannelsAuthToken, selectedChannelName)
+}
+
+func testAccPhoneDeliverySettingsConfig_Custom_TwilioMessagingService(environmentName, licenseID, resourceName, name, twilioSID, twilioAuthToken, messagingServiceId string) string {
+	return fmt.Sprintf(`
+		%[1]s
+
+resource "pingone_phone_delivery_settings" "%[3]s" {
+  environment_id = pingone_environment.%[2]s.id
+
+  provider_custom_twilio_messaging_service = {
+    name       = "%[4]s"
+    sid        = "%[5]s"
+    auth_token = "%[6]s"
+
+    selected_messaging_service_id = "%[7]s"
+  }
+}`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, name, twilioSID, twilioAuthToken, messagingServiceId)
+}
+
 func testAccPhoneDeliverySettingsConfig_Custom_Full(environmentName, licenseID, resourceName, name string, username string, password string) string {
 	return fmt.Sprintf(`
 		%[1]s
@@ -1086,4 +1305,102 @@ resource "pingone_phone_delivery_settings" "%[3]s" {
     ]
   }
 }`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, name)
+}
+
+func TestAccPhoneDeliverySettings_Custom_TwilioVerify(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_phone_delivery_settings.%s", resourceName)
+
+	environmentName := acctest.ResourceNameGenEnvironment()
+
+	licenseID := os.Getenv("PINGONE_LICENSE_ID")
+
+	twilioSID := os.Getenv("PINGONE_TWILIO_SID")
+	twilioAuthToken := os.Getenv("PINGONE_TWILIO_AUTH_TOKEN")
+	verifyServiceId := os.Getenv("PINGONE_TWILIO_VERIFY_SERVICE_ID")
+
+	check := resource.ComposeTestCheckFunc(
+		resource.TestMatchResourceAttr(resourceFullName, "id", verify.P1ResourceIDRegexpFullString),
+		resource.TestMatchResourceAttr(resourceFullName, "environment_id", verify.P1ResourceIDRegexpFullString),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_type", "CUSTOM_TWILIO_VERIFY"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "provider_custom"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "provider_custom_twilio"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "provider_custom_syniverse"),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_verify.sid", twilioSID),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_verify.auth_token", twilioAuthToken),
+		resource.TestCheckResourceAttr(resourceFullName, "provider_custom_twilio_verify.verify_service_id", verifyServiceId),
+		resource.TestMatchResourceAttr(resourceFullName, "created_at", verify.RFC3339Regexp),
+		resource.TestMatchResourceAttr(resourceFullName, "updated_at", verify.RFC3339Regexp),
+	)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			acctest.PreCheckNoBeta(t)
+			acctest.PreCheckNewEnvironment(t)
+			acctest.PreCheckTwilioVerify(t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		CheckDestroy:             base.PhoneDeliverySettings_CheckDestroy,
+		ErrorCheck:               acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPhoneDeliverySettingsConfig_Custom_TwilioVerify(environmentName, licenseID, resourceName, twilioSID, twilioAuthToken, verifyServiceId),
+				Check:  check,
+			},
+			{
+				ResourceName: resourceFullName,
+				ImportStateIdFunc: func() resource.ImportStateIdFunc {
+					return func(s *terraform.State) (string, error) {
+						rs, ok := s.RootModule().Resources[resourceFullName]
+						if !ok {
+							return "", fmt.Errorf("resource not found: %s", resourceFullName)
+						}
+
+						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
+					}
+				}(),
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"provider_custom_twilio_verify.auth_token",
+				},
+			},
+			{
+				Config:  testAccPhoneDeliverySettingsConfig_Custom_TwilioVerify(environmentName, licenseID, resourceName, twilioSID, twilioAuthToken, verifyServiceId),
+				Destroy: true,
+			},
+			// Errors
+			{
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_TwilioVerify(environmentName, licenseID, resourceName, "unknownsid", twilioAuthToken, verifyServiceId),
+				ExpectError: regexp.MustCompile(`Authentication error`),
+			},
+			{
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_TwilioVerify(environmentName, licenseID, resourceName, twilioSID, "unknownauthtoken", verifyServiceId),
+				ExpectError: regexp.MustCompile(`Authentication error`),
+			},
+			{
+				Config:      testAccPhoneDeliverySettingsConfig_Custom_TwilioVerify(environmentName, licenseID, resourceName, twilioSID, twilioAuthToken, "unknownverifyserviceid"),
+				ExpectError: regexp.MustCompile(`Authentication error`),
+			},
+		},
+	})
+}
+
+func testAccPhoneDeliverySettingsConfig_Custom_TwilioVerify(environmentName, licenseID, resourceName, twilioSID, twilioAuthToken, verifyServiceId string) string {
+	return fmt.Sprintf(`
+		%[1]s
+
+resource "pingone_phone_delivery_settings" "%[3]s" {
+  environment_id = pingone_environment.%[2]s.id
+
+  provider_custom_twilio_verify = {
+    sid               = "%[4]s"
+    auth_token        = "%[5]s"
+    verify_service_id = "%[6]s"
+  }
+}`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, twilioSID, twilioAuthToken, verifyServiceId)
 }
