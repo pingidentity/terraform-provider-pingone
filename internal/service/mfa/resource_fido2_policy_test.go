@@ -109,6 +109,89 @@ func TestAccFIDO2Policy_NewEnv(t *testing.T) {
 	})
 }
 
+func TestAccFIDO2Policy_CredentialMediation(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_mfa_fido2_policy.%s", resourceName)
+
+	name := resourceName
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			acctest.PreCheckNoBeta(t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		CheckDestroy:             mfa.FIDO2Policy_CheckDestroy,
+		ErrorCheck:               acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccFIDO2PolicyConfig_CredentialMediation(resourceName, name, "CONDITIONAL", "Conditional passkey creation"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestMatchResourceAttr(resourceFullName, "id", verify.P1ResourceIDRegexpFullString),
+					resource.TestCheckResourceAttr(resourceFullName, "credential_mediation", "CONDITIONAL"),
+					resource.TestCheckResourceAttr(resourceFullName, "user_verification.option", "DISCOURAGED"),
+				),
+			},
+			{
+				Config: testAccFIDO2PolicyConfig_CredentialMediation(resourceName, name, "CONDITIONAL", "Updated description"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceFullName, "description", "Updated description"),
+					resource.TestCheckResourceAttr(resourceFullName, "credential_mediation", "CONDITIONAL"),
+				),
+			},
+			testAccFIDO2PolicyImportStateStep(resourceFullName),
+		},
+	})
+}
+
+func TestAccFIDO2Policy_EnterpriseAttestation(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_mfa_fido2_policy.%s", resourceName)
+	customAttributeName := fmt.Sprintf("deviceIdentifier%s", acctest.ResourceNameGen())
+
+	environmentName := acctest.ResourceNameGenEnvironment()
+	name := resourceName
+	licenseID := os.Getenv("PINGONE_LICENSE_ID")
+
+	check := resource.ComposeTestCheckFunc(
+		resource.TestMatchResourceAttr(resourceFullName, "id", verify.P1ResourceIDRegexpFullString),
+		resource.TestCheckResourceAttr(resourceFullName, "attestation_requirements", "ENTERPRISE"),
+		resource.TestCheckResourceAttr(resourceFullName, "ea_unique_identifier_attribute.name", customAttributeName),
+		resource.TestCheckResourceAttr(resourceFullName, "mds_authenticators_requirements.option", "CERTIFIED"),
+	)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			acctest.PreCheckNewEnvironment(t)
+			acctest.PreCheckNoBeta(t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		CheckDestroy:             mfa.FIDO2Policy_CheckDestroy,
+		ErrorCheck:               acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccFIDO2PolicyConfig_EnterpriseAttestation(environmentName, licenseID, resourceName, name, customAttributeName, "Enterprise attestation"),
+				Check:  check,
+			},
+			{
+				Config: testAccFIDO2PolicyConfig_EnterpriseAttestation(environmentName, licenseID, resourceName, name, customAttributeName, "Updated enterprise attestation"),
+				Check: resource.ComposeTestCheckFunc(
+					check,
+					resource.TestCheckResourceAttr(resourceFullName, "description", "Updated enterprise attestation"),
+				),
+			},
+			testAccFIDO2PolicyImportStateStep(resourceFullName),
+		},
+	})
+}
+
 func TestAccFIDO2Policy_Full(t *testing.T) {
 	t.Parallel()
 
@@ -122,6 +205,9 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 		resource.TestMatchResourceAttr(resourceFullName, "environment_id", verify.P1ResourceIDRegexpFullString),
 		resource.TestCheckResourceAttr(resourceFullName, "name", name),
 		resource.TestCheckResourceAttr(resourceFullName, "description", "Test FIDO policy"),
+		resource.TestCheckResourceAttr(resourceFullName, "default", "false"),
+		resource.TestCheckResourceAttr(resourceFullName, "aggregate_devices", "true"),
+		resource.TestCheckResourceAttr(resourceFullName, "credential_mediation", "OPTIONAL"),
 		resource.TestCheckResourceAttr(resourceFullName, "attestation_requirements", "DIRECT"),
 		resource.TestCheckResourceAttr(resourceFullName, "authenticator_attachment", "BOTH"),
 		resource.TestCheckResourceAttr(resourceFullName, "backup_eligibility.allow", "true"),
@@ -146,10 +232,13 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 		resource.TestCheckResourceAttr(resourceFullName, "user_display_name_attributes.attributes.1.sub_attributes.0.name", "given"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_display_name_attributes.attributes.1.sub_attributes.1.name", "family"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_display_name_attributes.attributes.2.name", "username"),
+		resource.TestCheckResourceAttr(resourceFullName, "user_display_name_attributes.suffix", "ORG_NAME_AND_ENV_NAME"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_presence_timeout.duration", "60"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_presence_timeout.time_unit", "SECONDS"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_verification.enforce_during_authentication", "true"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_verification.option", "REQUIRED"),
+		resource.TestCheckResourceAttr(resourceFullName, "user_verification.pin_requirement.option", "OPTIONAL"),
+		resource.TestCheckResourceAttr(resourceFullName, "user_verification.pin_requirement.min_length", "6"),
 	)
 
 	minimalCheck := resource.ComposeTestCheckFunc(
@@ -157,6 +246,9 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 		resource.TestMatchResourceAttr(resourceFullName, "environment_id", verify.P1ResourceIDRegexpFullString),
 		resource.TestCheckResourceAttr(resourceFullName, "name", name),
 		resource.TestCheckNoResourceAttr(resourceFullName, "description"),
+		resource.TestCheckResourceAttr(resourceFullName, "default", "false"),
+		resource.TestCheckResourceAttr(resourceFullName, "aggregate_devices", "false"),
+		resource.TestCheckResourceAttr(resourceFullName, "credential_mediation", "OPTIONAL"),
 		resource.TestCheckResourceAttr(resourceFullName, "attestation_requirements", "NONE"),
 		resource.TestCheckResourceAttr(resourceFullName, "authenticator_attachment", "PLATFORM"),
 		resource.TestCheckResourceAttr(resourceFullName, "backup_eligibility.allow", "false"),
@@ -170,10 +262,12 @@ func TestAccFIDO2Policy_Full(t *testing.T) {
 		resource.TestCheckResourceAttr(resourceFullName, "relying_party_id", "ping-devops.com"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_display_name_attributes.attributes.#", "1"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_display_name_attributes.attributes.0.name", "username"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "user_display_name_attributes.suffix"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_presence_timeout.duration", "2"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_presence_timeout.time_unit", "MINUTES"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_verification.enforce_during_authentication", "false"),
 		resource.TestCheckResourceAttr(resourceFullName, "user_verification.option", "DISCOURAGED"),
+		resource.TestCheckNoResourceAttr(resourceFullName, "user_verification.pin_requirement.option"),
 	)
 
 	resource.Test(t, resource.TestCase{
@@ -369,6 +463,10 @@ resource "pingone_mfa_fido2_policy" "%[2]s" {
   name           = "%[3]s"
   description    = "Test FIDO policy"
 
+  aggregate_devices = true
+
+  credential_mediation = "OPTIONAL"
+
   attestation_requirements = "DIRECT"
   authenticator_attachment = "BOTH"
 
@@ -420,6 +518,7 @@ resource "pingone_mfa_fido2_policy" "%[2]s" {
         name = "username"
       }
     ]
+    suffix = "ORG_NAME_AND_ENV_NAME"
   }
 
   user_presence_timeout = {
@@ -430,6 +529,11 @@ resource "pingone_mfa_fido2_policy" "%[2]s" {
   user_verification = {
     enforce_during_authentication = true
     option                        = "REQUIRED"
+
+    pin_requirement = {
+      option     = "OPTIONAL"
+      min_length = 6
+    }
   }
 
 }`, acctest.GenericSandboxEnvironment(), resourceName, name)
@@ -471,11 +575,132 @@ resource "pingone_mfa_fido2_policy" "%[2]s" {
   }
 
   user_verification = {
+    option = "DISCOURAGED"
+  }
+
+}`, acctest.GenericSandboxEnvironment(), resourceName, name)
+}
+
+func testAccFIDO2PolicyConfig_CredentialMediation(resourceName, name, credentialMediation, description string) string {
+	return fmt.Sprintf(`
+		%[1]s
+
+resource "pingone_mfa_fido2_policy" "%[2]s" {
+  environment_id = data.pingone_environment.general_test.id
+  name           = "%[3]s"
+  description    = "%[4]s"
+
+  credential_mediation = "%[5]s"
+
+  attestation_requirements = "NONE"
+  authenticator_attachment = "PLATFORM"
+
+  backup_eligibility = {
+    allow                         = false
+    enforce_during_authentication = true
+  }
+
+  device_display_name = "fidoPolicy.deviceDisplayName02"
+
+  discoverable_credentials = "DISCOURAGED"
+
+  mds_authenticators_requirements = {
+    enforce_during_authentication = false
+    option                        = "NONE"
+  }
+
+  relying_party_id = "ping-devops.com"
+
+  user_display_name_attributes = {
+    attributes = [
+      {
+        name = "username"
+      }
+    ]
+  }
+
+  user_verification = {
     enforce_during_authentication = false
     option                        = "DISCOURAGED"
   }
 
-}`, acctest.GenericSandboxEnvironment(), resourceName, name)
+}`, acctest.GenericSandboxEnvironment(), resourceName, name, description, credentialMediation)
+}
+
+func testAccFIDO2PolicyConfig_EnterpriseAttestation(environmentName, licenseID, resourceName, name, customAttributeName, description string) string {
+	return fmt.Sprintf(`
+		%[1]s
+
+resource "pingone_schema_attribute" "%[3]s" {
+  environment_id = pingone_environment.%[2]s.id
+  name           = "%[5]s"
+  display_name   = "FIDO2 device identifier"
+  description    = "Custom attribute for testing enterprise attestation"
+  type           = "STRING"
+  unique         = false
+  multivalued    = false
+}
+
+resource "pingone_mfa_fido2_policy" "%[3]s" {
+  environment_id = pingone_environment.%[2]s.id
+  name           = "%[4]s"
+  description    = "%[6]s"
+
+  attestation_requirements = "ENTERPRISE"
+  authenticator_attachment = "PLATFORM"
+
+  backup_eligibility = {
+    allow                         = false
+    enforce_during_authentication = true
+  }
+
+  device_display_name = "fidoPolicy.deviceDisplayName02"
+
+  discoverable_credentials = "DISCOURAGED"
+
+  mds_authenticators_requirements = {
+    enforce_during_authentication = false
+    option                        = "CERTIFIED"
+  }
+
+  relying_party_id = "ping-devops.com"
+
+  user_display_name_attributes = {
+    attributes = [
+      {
+        name = "username"
+      }
+    ]
+  }
+
+  user_verification = {
+    enforce_during_authentication = false
+    option                        = "DISCOURAGED"
+  }
+
+  ea_unique_identifier_attribute = {
+    name = pingone_schema_attribute.%[3]s.name
+  }
+
+}`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, name, customAttributeName, description)
+}
+
+func testAccFIDO2PolicyImportStateStep(resourceFullName string) resource.TestStep {
+	return resource.TestStep{
+		ResourceName: resourceFullName,
+		ImportStateIdFunc: func() resource.ImportStateIdFunc {
+			return func(s *terraform.State) (string, error) {
+				rs, ok := s.RootModule().Resources[resourceFullName]
+				if !ok {
+					return "", fmt.Errorf("resource not found: %q", resourceFullName)
+				}
+
+				return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
+			}
+		}(),
+		ImportState:       true,
+		ImportStateVerify: true,
+	}
 }
 
 func testAccFIDO2PolicyConfig_ConflictedOptions_attestationRequirements(resourceName, name string) string {

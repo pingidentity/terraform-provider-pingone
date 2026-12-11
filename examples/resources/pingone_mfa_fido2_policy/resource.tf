@@ -6,8 +6,10 @@ resource "pingone_mfa_fido2_policy" "my_awesome_fido2_policy" {
   environment_id = pingone_environment.my_environment.id
   name           = "My awesome FIDO2 policy"
 
+  aggregate_devices        = true
   attestation_requirements = "DIRECT"
   authenticator_attachment = "BOTH"
+  credential_mediation     = "OPTIONAL"
 
   backup_eligibility = {
     allow                         = true
@@ -57,10 +59,16 @@ resource "pingone_mfa_fido2_policy" "my_awesome_fido2_policy" {
         name = "username"
       }
     ]
+    suffix = "ORG_NAME_AND_ENV_NAME"
   }
 
   user_verification = {
     enforce_during_authentication = true
     option                        = "REQUIRED"
+
+    pin_requirement = {
+      option     = "OPTIONAL"
+      min_length = 6
+    }
   }
 }
