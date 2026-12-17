@@ -648,8 +648,12 @@ func (r *NotificationTemplateContentResource) Read(ctx context.Context, req reso
 		return
 	}
 
-	// Save updated data into Terraform state
 	resp.Diagnostics.Append(data.toState(response)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
