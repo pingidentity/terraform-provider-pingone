@@ -1,0 +1,3 @@
+```release-note:bug
+`resource/pingone_notification_template_content`: Revert the notification template content changes introduced in v1.25.0 by #1420 and restore the pre-v1.25.0 behavior for importing and reading predefined default content. Updates and deletes of predefined content continue to return PingOne's read-only API errors; this does not make predefined content editable or remotely deletable.
+```
