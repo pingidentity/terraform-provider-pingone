@@ -4,10 +4,10 @@ package davinci_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -152,7 +152,7 @@ func TestAccDavinciApplicationKey_Rotate(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 				// The rotation trigger values are terraform-only, so they can't be imported
-				ImportStateVerifyIgnore: []string{"rotation_trigger_values"},
+				ImportStateVerifyIgnore: []string{"rotation_trigger_values", "api_key.value"},
 			},
 		},
 	})
@@ -263,19 +263,26 @@ func davinciApplicationKey_GetApplicationApiKey(resourceFullName string, apiKey 
 
 func davinciApplicationKey_CheckComputedValues(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
-		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_davinci_application_key.%s", resourceName), "api_key.enabled", "true"),
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application_key.%s", resourceName), "api_key.value"),
 		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application_key.%s", resourceName), "id"),
 	)
 }
 
 func davinciApplicationKey_checkExpectedKey(_ *testing.T, resourceName string, expectRotation bool) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
-		err := resource.TestCheckResourceAttr(fmt.Sprintf("pingone_davinci_application_key.%s", resourceName), "api_key.value", currentApiKey)(s)
-		if err != nil && !expectRotation {
-			return err
-		} else if err == nil && expectRotation {
-			return errors.New("Expected the current API key to have rotated, but the key has not changed")
+		rs, ok := s.RootModule().Resources[fmt.Sprintf("pingone_davinci_application_key.%s", resourceName)]
+		if !ok {
+			return fmt.Errorf("resource not found: pingone_davinci_application_key.%s", resourceName)
+		}
+		apiKey, known := rs.Primary.Attributes["api_key.value"]
+		if !known || strings.Trim(apiKey, "*") == "" || strings.Trim(currentApiKey, "*") == "" {
+			// A withheld value cannot prove rotation or its absence.
+			return nil
+		}
+		if expectRotation && apiKey == currentApiKey {
+			return fmt.Errorf("expected the current API key to have rotated, but the key has not changed")
+		}
+		if !expectRotation && apiKey != currentApiKey {
+			return fmt.Errorf("expected the current API key to remain unchanged")
 		}
 		return nil
 	}

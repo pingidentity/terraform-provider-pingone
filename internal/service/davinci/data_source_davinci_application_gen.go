@@ -154,11 +154,14 @@ func (state *davinciApplicationDataSourceModel) readClientResponse(response *pin
 		"enabled": types.BoolType,
 		"value":   types.StringType,
 	}
-	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
-		"enabled": types.BoolValue(response.ApiKey.Enabled),
-		"value":   types.StringValue(response.ApiKey.Value),
-	})
-	respDiags.Append(diags...)
+	apiKeyValue := types.ObjectNull(apiKeyAttrTypes)
+	if response.ApiKey != nil {
+		apiKeyValue, diags = types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
+			"enabled": types.BoolValue(response.ApiKey.Enabled),
+			"value":   framework.SecretStringPointerToTF(response.ApiKey.Value, types.StringNull()),
+		})
+		respDiags.Append(diags...)
+	}
 	state.ApiKey = apiKeyValue
 	// id
 	state.Id = types.StringValue(response.Id)
@@ -175,6 +178,10 @@ func (state *davinciApplicationDataSourceModel) readClientResponse(response *pin
 		"sp_jwks_openid":                types.StringType,
 		"sp_jwks_url":                   types.StringType,
 	}
+	if response.Oauth == nil {
+		state.Oauth = types.ObjectNull(oauthAttrTypes)
+		return respDiags
+	}
 	oauthGrantTypesValue, diags := types.SetValueFrom(context.Background(), types.StringType, response.Oauth.GrantTypes)
 	respDiags.Append(diags...)
 	oauthLogoutUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, response.Oauth.LogoutUris)
@@ -184,7 +191,7 @@ func (state *davinciApplicationDataSourceModel) readClientResponse(response *pin
 	oauthScopesValue, diags := types.SetValueFrom(context.Background(), types.StringType, response.Oauth.Scopes)
 	respDiags.Append(diags...)
 	oauthValue, diags := types.ObjectValue(oauthAttrTypes, map[string]attr.Value{
-		"client_secret":                 types.StringValue(response.Oauth.ClientSecret),
+		"client_secret":                 framework.SecretStringPointerToTF(response.Oauth.ClientSecret, types.StringNull()),
 		"enforce_signed_request_openid": types.BoolPointerValue(response.Oauth.EnforceSignedRequestOpenid),
 		"grant_types":                   oauthGrantTypesValue,
 		"logout_uris":                   oauthLogoutUrisValue,

@@ -170,17 +170,30 @@ func (r *davinciApplicationKeyResource) ModifyPlan(ctx context.Context, req reso
 	}
 }
 
-func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse) diag.Diagnostics {
+func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse, priorApiKey types.String) diag.Diagnostics {
 	var respDiags, diags diag.Diagnostics
 	// api_key
 	apiKeyAttrTypes := map[string]attr.Type{
 		"enabled": types.BoolType,
 		"value":   types.StringType,
 	}
-	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
-		"enabled": types.BoolValue(response.ApiKey.Enabled),
-		"value":   types.StringValue(response.ApiKey.Value),
-	})
+	apiKeyAttributes := map[string]attr.Value{
+		"enabled": types.BoolNull(),
+		"value":   types.StringNull(),
+	}
+	var apiKeyCredential *string
+	if response.ApiKey != nil {
+		apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
+		apiKeyCredential = response.ApiKey.Value
+	}
+	apiKeyValue, diags := davinciApplicationCredentialObject(
+		state.ApiKey,
+		response.ApiKey != nil,
+		apiKeyAttrTypes,
+		apiKeyAttributes,
+		"value",
+		framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey),
+	)
 	respDiags.Append(diags...)
 	state.ApiKey = apiKeyValue
 	// davinci_application_id
@@ -235,8 +248,8 @@ func (r *davinciApplicationKeyResource) Create(ctx context.Context, req resource
 		return
 	}
 
-	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	// Read response into the model. Rotation must not fall back to a prior key from the replacement plan.
+	resp.Diagnostics.Append(data.readClientResponse(responseData, types.StringNull())...)
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -298,7 +311,7 @@ func (r *davinciApplicationKeyResource) Read(ctx context.Context, req resource.R
 	}
 
 	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	resp.Diagnostics.Append(data.readClientResponse(responseData, davinciApplicationStringAttribute(data.ApiKey, "value"))...)
 
 	if resp.Diagnostics.HasError() {
 		return

@@ -90,9 +90,10 @@ func TestAccResourceSecret_Basic(t *testing.T) {
 			resource.TestMatchResourceAttr(resourceFullName, "environment_id", verify.P1ResourceIDRegexpFullString),
 			resource.TestMatchResourceAttr(resourceFullName, "resource_id", verify.P1ResourceIDRegexpFullString),
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret"),
+			resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret_hash"),
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-			resource.TestMatchResourceAttr(resourceFullName, "secret", regexp.MustCompile(`[a-zA-Z0-9-~_]{10,}`)),
+			resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
 		),
 	}
 
@@ -124,6 +125,7 @@ func TestAccResourceSecret_Basic(t *testing.T) {
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "resource_id",
+				ImportStateVerifyIgnore:              []string{"secret", "previous.secret"},
 			},
 		},
 	})
@@ -158,18 +160,19 @@ func TestAccResourceSecret_Rotation(t *testing.T) {
 				Config: testAccResourceSecretConfig_Rotation1(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret"),
+					resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret_hash"),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-					resource.TestMatchResourceAttr(resourceFullName, "secret", regexp.MustCompile(`[a-zA-Z0-9-~_]{10,}`)),
+					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
 				),
 			},
 			{
 				Config: testAccResourceSecretConfig_Rotation2(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestMatchResourceAttr(resourceFullName, "previous.secret", regexp.MustCompile(`[a-zA-Z0-9-~_]{10,}`)),
+					resource.TestMatchResourceAttr(resourceFullName, "previous.secret_hash", secretHashRegexp),
 					resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-					resource.TestMatchResourceAttr(resourceFullName, "secret", regexp.MustCompile(`[a-zA-Z0-9-~_]{10,}`)),
+					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
 				),
 			},
 			{
@@ -179,10 +182,10 @@ func TestAccResourceSecret_Rotation(t *testing.T) {
 			{
 				Config: testAccResourceSecretConfig_Rotation2(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestMatchResourceAttr(resourceFullName, "previous.secret", regexp.MustCompile(`[a-zA-Z0-9-~_]{10,}`)),
+					resource.TestMatchResourceAttr(resourceFullName, "previous.secret_hash", secretHashRegexp),
 					resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-					resource.TestMatchResourceAttr(resourceFullName, "secret", regexp.MustCompile(`[a-zA-Z0-9-~_]{10,}`)),
+					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
 				),
 			},
 			// Test importing the resource
@@ -201,6 +204,7 @@ func TestAccResourceSecret_Rotation(t *testing.T) {
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "resource_id",
+				ImportStateVerifyIgnore:              []string{"secret", "previous.secret"},
 			},
 		},
 	})

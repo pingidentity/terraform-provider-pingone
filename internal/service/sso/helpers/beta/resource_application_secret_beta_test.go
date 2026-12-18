@@ -17,6 +17,8 @@ import (
 	"github.com/pingidentity/terraform-provider-pingone/internal/service/sso/helpers/beta"
 )
 
+var secretHashRegexp = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
+
 func TestAccApplicationSecret_ImportedApp_Rotation(t *testing.T) {
 	t.Parallel()
 
@@ -28,6 +30,7 @@ func TestAccApplicationSecret_ImportedApp_Rotation(t *testing.T) {
 
 	clientIDValue := fmt.Sprintf("imported-client-id-%s", resourceName)
 	clientSecretValue := "imported-client-secret"
+	var previousSecretHash string
 
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
@@ -51,20 +54,24 @@ func TestAccApplicationSecret_ImportedApp_Rotation(t *testing.T) {
 				Config: testAccApplicationSecretConfig_ImportedApp_Rotation1(resourceName, name, clientIDValue, clientSecretValue),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckNoResourceAttr(dataSourceFullName, "previous.secret"),
+					resource.TestCheckNoResourceAttr(dataSourceFullName, "previous.secret_hash"),
 					resource.TestCheckNoResourceAttr(dataSourceFullName, "previous.expires_at"),
 					resource.TestCheckNoResourceAttr(dataSourceFullName, "previous.last_used"),
-					resource.TestCheckResourceAttr(dataSourceFullName, "secret", clientSecretValue),
+					resource.TestMatchResourceAttr(dataSourceFullName, "secret_hash", secretHashRegexp),
+					resource.TestCheckResourceAttrPtr(dataSourceFullName, "secret_hash", &previousSecretHash),
 				),
 			},
 			{
 				Config: testAccApplicationSecretConfig_ImportedApp_Rotation2(resourceName, name, clientIDValue, clientSecretValue),
 				Check: resource.ComposeTestCheckFunc(
-					// resource.TestCheckResourceAttr(resourceFullName, "previous.secret", clientSecretValue),
-					// resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
-					resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret"),
-					resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
-					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-					resource.TestMatchResourceAttr(resourceFullName, "secret", regexp.MustCompile(`[a-zA-Z0-9-~_]{10,}`)),
+					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
+					resource.TestCheckResourceAttrWith(resourceFullName, "secret_hash", func(value string) error {
+						if value == previousSecretHash {
+							return fmt.Errorf("secret hash did not change during rotation")
+						}
+						return nil
+					}),
+					resource.TestCheckResourceAttrPtr(resourceFullName, "secret_hash", &previousSecretHash),
 				),
 			},
 			{
@@ -74,12 +81,13 @@ func TestAccApplicationSecret_ImportedApp_Rotation(t *testing.T) {
 			{
 				Config: testAccApplicationSecretConfig_ImportedApp_Rotation2(resourceName, name, clientIDValue, clientSecretValue),
 				Check: resource.ComposeTestCheckFunc(
-					// resource.TestCheckResourceAttr(resourceFullName, "previous.secret", clientSecretValue),
-					// resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
-					resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret"),
-					resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
-					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-					resource.TestMatchResourceAttr(resourceFullName, "secret", regexp.MustCompile(`[a-zA-Z0-9-~_]{10,}`)),
+					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
+					resource.TestCheckResourceAttrWith(resourceFullName, "secret_hash", func(value string) error {
+						if value == previousSecretHash {
+							return fmt.Errorf("secret hash did not change during recreation")
+						}
+						return nil
+					}),
 				),
 			},
 		},

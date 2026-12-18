@@ -19,23 +19,26 @@ import (
 
 var (
 	ResourceSecretPreviousTFObjectTypes = map[string]attr.Type{
-		"secret":     types.StringType,
-		"expires_at": timetypes.RFC3339Type{},
-		"last_used":  timetypes.RFC3339Type{},
+		"secret":      types.StringType,
+		"secret_hash": types.StringType,
+		"expires_at":  timetypes.RFC3339Type{},
+		"last_used":   timetypes.RFC3339Type{},
 	}
 )
 
-func resourceSecretPreviousOkToTF(apiObject *management.ResourceSecretPrevious, ok bool) (types.Object, diag.Diagnostics) {
+func resourceSecretPreviousOkToTF(apiObject *management.ResourceSecretPrevious, ok bool, priorSecret types.String) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if !ok || apiObject == nil {
 		return types.ObjectNull(ResourceSecretPreviousTFObjectTypes), diags
 	}
 
+	secret, _ := apiObject.GetSecretOk()
 	attributesMap := map[string]attr.Value{
-		"secret":     framework.StringOkToTF(apiObject.GetSecretOk()),
-		"expires_at": framework.TimeOkToTF(apiObject.GetExpiresAtOk()),
-		"last_used":  framework.TimeOkToTF(apiObject.GetLastUsedOk()),
+		"secret":      framework.SecretStringPointerToTF(secret, priorSecret),
+		"secret_hash": framework.StringOkToTF(apiObject.GetSecretHashOk()),
+		"expires_at":  framework.TimeOkToTF(apiObject.GetExpiresAtOk()),
+		"last_used":   framework.TimeOkToTF(apiObject.GetLastUsedOk()),
 	}
 
 	returnVar, d := types.ObjectValue(ResourceSecretPreviousTFObjectTypes, attributesMap)

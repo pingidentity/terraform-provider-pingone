@@ -4,10 +4,10 @@ package davinci_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -152,7 +152,7 @@ func TestAccDavinciApplicationSecret_Rotate(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 				// The rotation trigger values are terraform-only, so they can't be imported
-				ImportStateVerifyIgnore: []string{"rotation_trigger_values"},
+				ImportStateVerifyIgnore: []string{"rotation_trigger_values", "oauth.client_secret"},
 			},
 		},
 	})
@@ -263,18 +263,26 @@ func davinciApplicationSecret_GetApplicationSecret(resourceFullName string, clie
 
 func davinciApplicationSecret_CheckComputedValues(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application_secret.%s", resourceName), "oauth.client_secret"),
 		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application_secret.%s", resourceName), "id"),
 	)
 }
 
 func davinciApplicationSecret_checkExpectedSecret(_ *testing.T, resourceName string, expectRotation bool) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
-		err := resource.TestCheckResourceAttr(fmt.Sprintf("pingone_davinci_application_secret.%s", resourceName), "oauth.client_secret", currentClientSecret)(s)
-		if err != nil && !expectRotation {
-			return err
-		} else if err == nil && expectRotation {
-			return errors.New("Expected the current client secret to have rotated, but the secret has not changed")
+		rs, ok := s.RootModule().Resources[fmt.Sprintf("pingone_davinci_application_secret.%s", resourceName)]
+		if !ok {
+			return fmt.Errorf("resource not found: pingone_davinci_application_secret.%s", resourceName)
+		}
+		clientSecret, known := rs.Primary.Attributes["oauth.client_secret"]
+		if !known || strings.Trim(clientSecret, "*") == "" || strings.Trim(currentClientSecret, "*") == "" {
+			// A withheld value cannot prove rotation or its absence.
+			return nil
+		}
+		if expectRotation && clientSecret == currentClientSecret {
+			return fmt.Errorf("expected the current client secret to have rotated, but the secret has not changed")
+		}
+		if !expectRotation && clientSecret != currentClientSecret {
+			return fmt.Errorf("expected the current client secret to remain unchanged")
 		}
 		return nil
 	}

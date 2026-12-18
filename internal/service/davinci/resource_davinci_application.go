@@ -54,40 +54,76 @@ var (
 	})
 )
 
+func davinciApplicationStringAttribute(object types.Object, attributeName string) types.String {
+	if object.IsNull() || object.IsUnknown() {
+		return types.StringNull()
+	}
+
+	value, ok := object.Attributes()[attributeName].(types.String)
+	if !ok {
+		return types.StringNull()
+	}
+	return value
+}
+
+func davinciApplicationCredentialObject(parent types.Object, parentPresent bool, attrTypes map[string]attr.Type, attributes map[string]attr.Value, credentialAttribute string, credential types.String) (types.Object, diag.Diagnostics) {
+	if !parentPresent {
+		if parent.IsNull() || parent.IsUnknown() {
+			return types.ObjectNull(attrTypes), nil
+		}
+
+		attributes = make(map[string]attr.Value, len(parent.Attributes()))
+		for name, value := range parent.Attributes() {
+			attributes[name] = value
+		}
+	}
+	attributes[credentialAttribute] = credential
+	return types.ObjectValue(attrTypes, attributes)
+}
+
 // Build the PUT client struct to be used after initial creation
 func (model *davinciApplicationResourceModel) buildClientStructPutAfterCreate(createResponse *pingone.DaVinciApplicationResponse) (*pingone.DaVinciApplicationReplaceRequest, diag.Diagnostics) {
 	result := &pingone.DaVinciApplicationReplaceRequest{}
 	var respDiags diag.Diagnostics
-	// First copy over values from the create response
-	result.ApiKey = &pingone.DaVinciApplicationReplaceRequestApiKey{
-		Enabled: &createResponse.ApiKey.Enabled,
+	// First copy over values from the create response. Credentials are deliberately excluded.
+	if createResponse != nil && createResponse.ApiKey != nil {
+		result.ApiKey = &pingone.DaVinciApplicationReplaceRequestApiKey{
+			Enabled: &createResponse.ApiKey.Enabled,
+		}
 	}
-	var grantTypes []pingone.DaVinciApplicationReplaceRequestOAuthGrantType
-	for _, grantType := range createResponse.Oauth.GrantTypes {
-		grantTypes = append(grantTypes, pingone.DaVinciApplicationReplaceRequestOAuthGrantType(grantType))
-	}
-	var scopes []pingone.DaVinciApplicationReplaceRequestOAuthScope
-	for _, scope := range createResponse.Oauth.Scopes {
-		scopes = append(scopes, pingone.DaVinciApplicationReplaceRequestOAuthScope(scope))
-	}
-	result.Oauth = &pingone.DaVinciApplicationReplaceRequestOAuth{
-		EnforceSignedRequestOpenid: createResponse.Oauth.EnforceSignedRequestOpenid,
-		GrantTypes:                 grantTypes,
-		LogoutUris:                 createResponse.Oauth.LogoutUris,
-		RedirectUris:               createResponse.Oauth.RedirectUris,
-		Scopes:                     scopes,
-		SpJwksOpenid:               createResponse.Oauth.SpJwksOpenid,
-		SpjwksUrl:                  createResponse.Oauth.SpjwksUrl,
+	if createResponse != nil && createResponse.Oauth != nil {
+		result.Oauth = &pingone.DaVinciApplicationReplaceRequestOAuth{}
+		var grantTypes []pingone.DaVinciApplicationReplaceRequestOAuthGrantType
+		for _, grantType := range createResponse.Oauth.GrantTypes {
+			grantTypes = append(grantTypes, pingone.DaVinciApplicationReplaceRequestOAuthGrantType(grantType))
+		}
+		var scopes []pingone.DaVinciApplicationReplaceRequestOAuthScope
+		for _, scope := range createResponse.Oauth.Scopes {
+			scopes = append(scopes, pingone.DaVinciApplicationReplaceRequestOAuthScope(scope))
+		}
+		result.Oauth.EnforceSignedRequestOpenid = createResponse.Oauth.EnforceSignedRequestOpenid
+		result.Oauth.GrantTypes = grantTypes
+		result.Oauth.LogoutUris = createResponse.Oauth.LogoutUris
+		result.Oauth.RedirectUris = createResponse.Oauth.RedirectUris
+		result.Oauth.Scopes = scopes
+		result.Oauth.SpJwksOpenid = createResponse.Oauth.SpJwksOpenid
+		result.Oauth.SpjwksUrl = createResponse.Oauth.SpjwksUrl
 	}
 
 	// Then overwrite with anything specified in the plan model
 	result.Name = model.Name.ValueString()
 	if !model.ApiKey.IsNull() && !model.ApiKey.IsUnknown() {
+		if result.ApiKey == nil {
+			result.ApiKey = &pingone.DaVinciApplicationReplaceRequestApiKey{}
+		}
 		if !model.ApiKey.Attributes()["enabled"].IsNull() && !model.ApiKey.Attributes()["enabled"].IsUnknown() {
 			result.ApiKey.Enabled = model.ApiKey.Attributes()["enabled"].(types.Bool).ValueBoolPointer()
 		}
 	}
 	if !model.Oauth.IsNull() && !model.Oauth.IsUnknown() {
+		if result.Oauth == nil {
+			result.Oauth = &pingone.DaVinciApplicationReplaceRequestOAuth{}
+		}
 		oauthAttrs := model.Oauth.Attributes()
 		if !oauthAttrs["enforce_signed_request_openid"].IsNull() && !oauthAttrs["enforce_signed_request_openid"].IsUnknown() {
 			result.Oauth.EnforceSignedRequestOpenid = oauthAttrs["enforce_signed_request_openid"].(types.Bool).ValueBoolPointer()
@@ -228,7 +264,7 @@ func (r *davinciApplicationResource) Create(ctx context.Context, req resource.Cr
 	}
 
 	// Read update response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	resp.Diagnostics.Append(data.readClientResponse(responseData, types.StringNull(), types.StringNull())...)
 
 	if resp.Diagnostics.HasError() {
 		return

@@ -179,30 +179,36 @@ func (state *davinciApplicationsDataSourceModel) readClientResponse(response *pi
 	davinciApplicationsElementType := types.ObjectType{AttrTypes: davinciApplicationsAttrTypes}
 	var davinciApplicationsValues []attr.Value
 	for _, davinciApplicationsResponseValue := range response.Embedded.DavinciApplications {
-		davinciApplicationsApiKeyValue, diags := types.ObjectValue(davinciApplicationsApiKeyAttrTypes, map[string]attr.Value{
-			"enabled": types.BoolValue(davinciApplicationsResponseValue.ApiKey.Enabled),
-			"value":   types.StringValue(davinciApplicationsResponseValue.ApiKey.Value),
-		})
-		respDiags.Append(diags...)
-		davinciApplicationsOauthGrantTypesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.GrantTypes)
-		respDiags.Append(diags...)
-		davinciApplicationsOauthLogoutUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.LogoutUris)
-		respDiags.Append(diags...)
-		davinciApplicationsOauthRedirectUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.RedirectUris)
-		respDiags.Append(diags...)
-		davinciApplicationsOauthScopesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.Scopes)
-		respDiags.Append(diags...)
-		davinciApplicationsOauthValue, diags := types.ObjectValue(davinciApplicationsOauthAttrTypes, map[string]attr.Value{
-			"client_secret":                 types.StringValue(davinciApplicationsResponseValue.Oauth.ClientSecret),
-			"enforce_signed_request_openid": types.BoolPointerValue(davinciApplicationsResponseValue.Oauth.EnforceSignedRequestOpenid),
-			"grant_types":                   davinciApplicationsOauthGrantTypesValue,
-			"logout_uris":                   davinciApplicationsOauthLogoutUrisValue,
-			"redirect_uris":                 davinciApplicationsOauthRedirectUrisValue,
-			"scopes":                        davinciApplicationsOauthScopesValue,
-			"sp_jwks_openid":                types.StringPointerValue(davinciApplicationsResponseValue.Oauth.SpJwksOpenid),
-			"sp_jwks_url":                   types.StringPointerValue(davinciApplicationsResponseValue.Oauth.SpjwksUrl),
-		})
-		respDiags.Append(diags...)
+		davinciApplicationsApiKeyValue := types.ObjectNull(davinciApplicationsApiKeyAttrTypes)
+		if davinciApplicationsResponseValue.ApiKey != nil {
+			davinciApplicationsApiKeyValue, diags = types.ObjectValue(davinciApplicationsApiKeyAttrTypes, map[string]attr.Value{
+				"enabled": types.BoolValue(davinciApplicationsResponseValue.ApiKey.Enabled),
+				"value":   framework.SecretStringPointerToTF(davinciApplicationsResponseValue.ApiKey.Value, types.StringNull()),
+			})
+			respDiags.Append(diags...)
+		}
+		davinciApplicationsOauthValue := types.ObjectNull(davinciApplicationsOauthAttrTypes)
+		if davinciApplicationsResponseValue.Oauth != nil {
+			davinciApplicationsOauthGrantTypesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.GrantTypes)
+			respDiags.Append(diags...)
+			davinciApplicationsOauthLogoutUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.LogoutUris)
+			respDiags.Append(diags...)
+			davinciApplicationsOauthRedirectUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.RedirectUris)
+			respDiags.Append(diags...)
+			davinciApplicationsOauthScopesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.Scopes)
+			respDiags.Append(diags...)
+			davinciApplicationsOauthValue, diags = types.ObjectValue(davinciApplicationsOauthAttrTypes, map[string]attr.Value{
+				"client_secret":                 framework.SecretStringPointerToTF(davinciApplicationsResponseValue.Oauth.ClientSecret, types.StringNull()),
+				"enforce_signed_request_openid": types.BoolPointerValue(davinciApplicationsResponseValue.Oauth.EnforceSignedRequestOpenid),
+				"grant_types":                   davinciApplicationsOauthGrantTypesValue,
+				"logout_uris":                   davinciApplicationsOauthLogoutUrisValue,
+				"redirect_uris":                 davinciApplicationsOauthRedirectUrisValue,
+				"scopes":                        davinciApplicationsOauthScopesValue,
+				"sp_jwks_openid":                types.StringPointerValue(davinciApplicationsResponseValue.Oauth.SpJwksOpenid),
+				"sp_jwks_url":                   types.StringPointerValue(davinciApplicationsResponseValue.Oauth.SpjwksUrl),
+			})
+			respDiags.Append(diags...)
+		}
 		davinciApplicationsValue, diags := types.ObjectValue(davinciApplicationsAttrTypes, map[string]attr.Value{
 			"api_key": davinciApplicationsApiKeyValue,
 			"id":      types.StringValue(davinciApplicationsResponseValue.Id),
