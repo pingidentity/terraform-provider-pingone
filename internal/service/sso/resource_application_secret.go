@@ -81,7 +81,7 @@ func (r *ApplicationSecretResource) Schema(ctx context.Context, req resource.Sch
 
 				Attributes: map[string]schema.Attribute{
 					"secret": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired. If the API omits or obfuscates the clear value, a usable known secret is retained; otherwise this attribute is null.").Description,
+						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired. If the API omits or obfuscates the clear value, the planned secret is retained.").Description,
 						Computed:    true,
 						Sensitive:   true,
 					},
@@ -106,7 +106,7 @@ func (r *ApplicationSecretResource) Schema(ctx context.Context, req resource.Sch
 			},
 
 			"secret": schema.StringAttribute{
-				Description: framework.SchemaAttributeDescriptionFromMarkdown("The application secret used to authenticate to the authorization server. If the API omits or obfuscates the clear value, a usable known secret is retained; otherwise this attribute is null.").Description,
+				Description: framework.SchemaAttributeDescriptionFromMarkdown("The application secret used to authenticate to the authorization server. If the API omits or obfuscates the clear value, the planned secret is retained.").Description,
 				Computed:    true,
 				Sensitive:   true,
 			},

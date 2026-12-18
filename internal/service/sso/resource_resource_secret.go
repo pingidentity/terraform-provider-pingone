@@ -64,7 +64,7 @@ func (r *ResourceSecretResource) Metadata(ctx context.Context, req resource.Meta
 func (r *ResourceSecretResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 
 	secretDescription := framework.SchemaAttributeDescriptionFromMarkdown(
-		"An auto-generated resource client secret. Possible characters are `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`. The secret has a minimum length of 64 characters per SHA-512 requirements when using the HS512 algorithm to sign ID tokens using the secret as the key. If the API omits or obfuscates the clear value, a usable known secret is retained; otherwise this attribute is null.",
+		"An auto-generated resource client secret. Possible characters are `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`. The secret has a minimum length of 64 characters per SHA-512 requirements when using the HS512 algorithm to sign ID tokens using the secret as the key. If the API omits or obfuscates the clear value, the planned secret is retained.",
 	)
 
 	resp.Schema = schema.Schema{
@@ -86,7 +86,7 @@ func (r *ResourceSecretResource) Schema(ctx context.Context, req resource.Schema
 
 				Attributes: map[string]schema.Attribute{
 					"secret": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous resource secret. This property is returned in the response if the previous secret is not expired. If the API omits or obfuscates the clear value, a usable known secret is retained; otherwise this attribute is null.").Description,
+						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous resource secret. This property is returned in the response if the previous secret is not expired. If the API omits or obfuscates the clear value, the planned secret is retained.").Description,
 						Computed:    true,
 						Sensitive:   true,
 					},
