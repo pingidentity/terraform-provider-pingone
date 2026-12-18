@@ -2,7 +2,7 @@ terraform {
   required_providers {
     pingone = {
       source  = "pingidentity/pingone"
-      version = ">= 1.26, < 1.27"
+      version = ">= 1.27, < 1.28"
     }
   }
 }
