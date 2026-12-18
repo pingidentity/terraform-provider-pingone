@@ -1,0 +1,35 @@
+```release-note:enhancement
+resource/pingone_davinci_application: Handle omitted or asterisk-obfuscated `api_key.value` and `oauth.client_secret` values while preserving usable known clear values during refresh and update.
+```
+
+```release-note:enhancement
+resource/pingone_davinci_application_secret: Handle omitted or asterisk-obfuscated `oauth.client_secret` values, preserving usable known clear values during refresh and returning null when a new rotated secret is withheld.
+```
+
+```release-note:enhancement
+resource/pingone_davinci_application_key: Handle omitted or asterisk-obfuscated `api_key.value` values, preserving usable known clear values during refresh and returning null when a new rotated key is withheld.
+```
+
+```release-note:enhancement
+data-source/pingone_davinci_application: Return null `api_key.value` and `oauth.client_secret` values when clear credentials are omitted or asterisk-obfuscated.
+```
+
+```release-note:enhancement
+data-source/pingone_davinci_applications: Return null `api_key.value` and `oauth.client_secret` values for each application when clear credentials are omitted or asterisk-obfuscated.
+```
+
+```release-note:enhancement
+resource/pingone_application_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Preserve usable known current and previous clear secrets when values are omitted or asterisk-obfuscated.
+```
+
+```release-note:enhancement
+data-source/pingone_application_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Return null current and previous clear secrets when values are omitted or asterisk-obfuscated.
+```
+
+```release-note:enhancement
+resource/pingone_resource_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Preserve usable known current and previous clear secrets when values are omitted or asterisk-obfuscated.
+```
+
+```release-note:enhancement
+data-source/pingone_resource_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Return null current and previous clear secrets when values are omitted or asterisk-obfuscated.
+```
