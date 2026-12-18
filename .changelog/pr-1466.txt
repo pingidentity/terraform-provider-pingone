@@ -1,5 +1,5 @@
 ```release-note:enhancement
-resource/pingone_davinci_application: Handle omitted or asterisk-obfuscated `api_key.value` and `oauth.client_secret` values while preserving usable known clear values during refresh and update.
+resource/pingone_davinci_application: Handle omitted or asterisk-obfuscated `api_key.value` and `oauth.client_secret` values while preserving clear creation responses and usable plan/state credentials during create, refresh, and update.
 ```
 
 ```release-note:enhancement

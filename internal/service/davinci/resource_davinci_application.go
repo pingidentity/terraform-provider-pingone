@@ -81,6 +81,17 @@ func davinciApplicationCredentialObject(parent types.Object, parentPresent bool,
 	return types.ObjectValue(attrTypes, attributes)
 }
 
+func davinciApplicationCreateCredentialValues(createResponse *pingone.DaVinciApplicationResponse, priorApiKey, priorClientSecret types.String) (types.String, types.String) {
+	var apiKeyValue, clientSecret *string
+	if createResponse != nil {
+		apiKeyValue, _ = createResponse.ApiKey.GetValueOk()
+		clientSecret, _ = createResponse.Oauth.GetClientSecretOk()
+	}
+
+	return framework.SecretStringPointerToTF(apiKeyValue, priorApiKey),
+		framework.SecretStringPointerToTF(clientSecret, priorClientSecret)
+}
+
 // Build the PUT client struct to be used after initial creation
 func (model *davinciApplicationResourceModel) buildClientStructPutAfterCreate(createResponse *pingone.DaVinciApplicationResponse) (*pingone.DaVinciApplicationReplaceRequest, diag.Diagnostics) {
 	result := &pingone.DaVinciApplicationReplaceRequest{}
@@ -263,8 +274,13 @@ func (r *davinciApplicationResource) Create(ctx context.Context, req resource.Cr
 		return
 	}
 
-	// Read update response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData, types.StringNull(), types.StringNull())...)
+	// Prefer credentials disclosed by the initial POST, then usable plan/state credentials, before processing a potentially masked PUT response.
+	apiKeyValue, clientSecret := davinciApplicationCreateCredentialValues(
+		createResponseData,
+		davinciApplicationStringAttribute(data.ApiKey, "value"),
+		davinciApplicationStringAttribute(data.Oauth, "client_secret"),
+	)
+	resp.Diagnostics.Append(data.readClientResponse(responseData, apiKeyValue, clientSecret)...)
 
 	if resp.Diagnostics.HasError() {
 		return
