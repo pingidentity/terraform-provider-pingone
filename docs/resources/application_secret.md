@@ -80,7 +80,7 @@ Optional:
 Read-Only:
 
 - `last_used` (String) A timestamp that specifies when the previous secret was last used.
-- `secret` (String, Sensitive) A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired. If the API omits or obfuscates the clear value, the planned secret is retained.
+- `secret` (String, Sensitive) A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired and the API does not omit the field.
 - `secret_hash` (String) A SHA-256 hash of the previous application secret in "sha256:<hash>" format.
 
 ## Import

@@ -86,7 +86,7 @@ func (r *ResourceSecretResource) Schema(ctx context.Context, req resource.Schema
 
 				Attributes: map[string]schema.Attribute{
 					"secret": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous resource secret. This property is returned in the response if the previous secret is not expired. If the API omits or obfuscates the clear value, the planned secret is retained.").Description,
+						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous resource secret. This property is returned in the response if the previous secret is not expired and the API does not omit the field.").Description,
 						Computed:    true,
 						Sensitive:   true,
 					},
@@ -442,7 +442,7 @@ func (p *ResourceSecretResourceModel) toState(apiObject *management.ResourceSecr
 	p.SecretHash = framework.StringOkToTF(apiObject.GetSecretHashOk())
 
 	previousSecret := types.StringNull()
-	if value, ok := p.Previous.Attributes()["secret"].(types.String); ok {
+	if value, ok := p.Previous.Attributes()["secret"].(types.String); ok && !value.IsUnknown() {
 		previousSecret = value
 	}
 	previous, previousOk := apiObject.GetPreviousOk()
