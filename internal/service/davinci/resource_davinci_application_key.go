@@ -99,6 +99,9 @@ func (r *davinciApplicationKeyResource) Schema(ctx context.Context, req resource
 					"value_hash": schema.StringAttribute{
 						Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
 						Computed:    true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 				},
 				Computed: true,
@@ -200,6 +203,7 @@ func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pi
 			for name, value := range state.ApiKey.Attributes() {
 				apiKeyAttributes[name] = value
 			}
+			apiKeyAttributes["value_hash"] = types.StringNull()
 		}
 		apiKeyAttributes["value"] = framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey)
 		apiKeyValue, diags = types.ObjectValue(apiKeyAttrTypes, apiKeyAttributes)

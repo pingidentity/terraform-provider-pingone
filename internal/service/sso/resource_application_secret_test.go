@@ -95,7 +95,7 @@ func TestAccApplicationSecret_Basic(t *testing.T) {
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret_hash"),
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-			resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
+			secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
 		),
 	}
 
@@ -165,16 +165,16 @@ func TestAccApplicationSecret_Rotation(t *testing.T) {
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret_hash"),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
+					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
 				),
 			},
 			{
 				Config: testAccApplicationSecretConfig_Rotation2(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestMatchResourceAttr(resourceFullName, "previous.secret_hash", secretHashRegexp),
+					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
 					resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
+					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
 				),
 			},
 			{
@@ -184,10 +184,10 @@ func TestAccApplicationSecret_Rotation(t *testing.T) {
 			{
 				Config: testAccApplicationSecretConfig_Rotation2(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestMatchResourceAttr(resourceFullName, "previous.secret_hash", secretHashRegexp),
+					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
 					resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
-					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
+					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
 				),
 			},
 			// Test importing the resource

@@ -99,6 +99,9 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 					"value_hash": schema.StringAttribute{
 						Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
 						Computed:    true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 				},
 				Computed: true,
@@ -143,6 +146,9 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 					"client_secret_hash": schema.StringAttribute{
 						Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
 						Computed:    true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 					"enforce_signed_request_openid": schema.BoolAttribute{
 						Optional: true,
@@ -314,6 +320,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 			for name, value := range state.ApiKey.Attributes() {
 				apiKeyAttributes[name] = value
 			}
+			apiKeyAttributes["value_hash"] = types.StringNull()
 		}
 		apiKeyAttributes["value"] = framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey)
 		apiKeyValue, diags = types.ObjectValue(apiKeyAttrTypes, apiKeyAttributes)
@@ -403,6 +410,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 			for name, value := range state.Oauth.Attributes() {
 				oauthAttributes[name] = value
 			}
+			oauthAttributes["client_secret_hash"] = types.StringNull()
 		}
 		oauthAttributes["client_secret"] = framework.SecretStringPointerToTF(oauthClientSecret, priorClientSecret)
 		oauthValue, diags = types.ObjectValue(oauthAttrTypes, oauthAttributes)

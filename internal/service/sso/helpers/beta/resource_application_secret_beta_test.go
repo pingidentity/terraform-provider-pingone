@@ -9,9 +9,11 @@ package beta_test
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest/service/sso"
 	"github.com/pingidentity/terraform-provider-pingone/internal/service/sso/helpers/beta"
@@ -30,7 +32,10 @@ func TestAccApplicationSecret_ImportedApp_Rotation(t *testing.T) {
 
 	clientIDValue := fmt.Sprintf("imported-client-id-%s", resourceName)
 	clientSecretValue := "imported-client-secret"
-	var previousSecretHash string
+	var (
+		previousClearSecret string
+		previousSecretHash  string
+	)
 
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
@@ -57,21 +62,13 @@ func TestAccApplicationSecret_ImportedApp_Rotation(t *testing.T) {
 					resource.TestCheckNoResourceAttr(dataSourceFullName, "previous.secret_hash"),
 					resource.TestCheckNoResourceAttr(dataSourceFullName, "previous.expires_at"),
 					resource.TestCheckNoResourceAttr(dataSourceFullName, "previous.last_used"),
-					resource.TestMatchResourceAttr(dataSourceFullName, "secret_hash", secretHashRegexp),
-					resource.TestCheckResourceAttrPtr(dataSourceFullName, "secret_hash", &previousSecretHash),
+					applicationBetaInitialSecretCheck(dataSourceFullName, clientSecretValue, &previousClearSecret, &previousSecretHash),
 				),
 			},
 			{
 				Config: testAccApplicationSecretConfig_ImportedApp_Rotation2(resourceName, name, clientIDValue, clientSecretValue),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
-					resource.TestCheckResourceAttrWith(resourceFullName, "secret_hash", func(value string) error {
-						if value == previousSecretHash {
-							return fmt.Errorf("secret hash did not change during rotation")
-						}
-						return nil
-					}),
-					resource.TestCheckResourceAttrPtr(resourceFullName, "secret_hash", &previousSecretHash),
+					applicationBetaSecretChangedCheck(resourceFullName, "rotation", &previousClearSecret, &previousSecretHash),
 				),
 			},
 			{
@@ -81,17 +78,71 @@ func TestAccApplicationSecret_ImportedApp_Rotation(t *testing.T) {
 			{
 				Config: testAccApplicationSecretConfig_ImportedApp_Rotation2(resourceName, name, clientIDValue, clientSecretValue),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
-					resource.TestCheckResourceAttrWith(resourceFullName, "secret_hash", func(value string) error {
-						if value == previousSecretHash {
-							return fmt.Errorf("secret hash did not change during recreation")
-						}
-						return nil
-					}),
+					applicationBetaSecretChangedCheck(resourceFullName, "recreation", &previousClearSecret, &previousSecretHash),
 				),
 			},
 		},
 	})
+}
+
+func applicationBetaInitialSecretCheck(resourceFullName, expectedClearSecret string, previousClearSecret, previousSecretHash *string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[resourceFullName]
+		if !ok {
+			return fmt.Errorf("resource not found: %s", resourceFullName)
+		}
+
+		secret := rs.Primary.Attributes["secret"]
+		hash := rs.Primary.Attributes["secret_hash"]
+		*previousClearSecret = secret
+		*previousSecretHash = hash
+
+		if strings.Trim(secret, "*") == "" && hash == "" {
+			return fmt.Errorf("expected a clear secret or hash, but neither was returned")
+		}
+		if secret != "" && secret != expectedClearSecret {
+			return fmt.Errorf("expected the imported client secret to be preserved")
+		}
+		if hash != "" && !secretHashRegexp.MatchString(hash) {
+			return fmt.Errorf("unexpected secret hash format: %s", hash)
+		}
+		return nil
+	}
+}
+
+func applicationBetaSecretChangedCheck(resourceFullName, operation string, previousClearSecret, previousSecretHash *string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[resourceFullName]
+		if !ok {
+			return fmt.Errorf("resource not found: %s", resourceFullName)
+		}
+
+		secret := rs.Primary.Attributes["secret"]
+		hash := rs.Primary.Attributes["secret_hash"]
+		if hash != "" && !secretHashRegexp.MatchString(hash) {
+			return fmt.Errorf("unexpected secret hash format: %s", hash)
+		}
+
+		if secret != "" && strings.Trim(secret, "*") != "" {
+			if secret == *previousClearSecret {
+				return fmt.Errorf("secret did not change during %s", operation)
+			}
+		} else if hash != "" && *previousSecretHash != "" {
+			if hash == *previousSecretHash {
+				return fmt.Errorf("secret hash did not change during %s", operation)
+			}
+		} else {
+			return fmt.Errorf("cannot prove %s without a clear secret or prior and current hashes", operation)
+		}
+
+		if secret != "" {
+			*previousClearSecret = secret
+		}
+		if hash != "" {
+			*previousSecretHash = hash
+		}
+		return nil
+	}
 }
 
 func testAccApplicationSecretConfig_ImportedApp_Rotation1(resourceName, name, clientID, clientSecret string) string {

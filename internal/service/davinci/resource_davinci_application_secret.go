@@ -119,6 +119,9 @@ func (r *davinciApplicationSecretResource) Schema(ctx context.Context, req resou
 					"client_secret_hash": schema.StringAttribute{
 						Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
 						Computed:    true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 				},
 				Computed: true,
