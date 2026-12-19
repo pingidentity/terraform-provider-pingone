@@ -186,15 +186,18 @@ func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pi
 		apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
 		apiKeyCredential = response.ApiKey.Value
 	}
-	apiKeyValue, diags := davinciApplicationCredentialObject(
-		state.ApiKey,
-		response.ApiKey != nil,
-		apiKeyAttrTypes,
-		apiKeyAttributes,
-		"value",
-		framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey),
-	)
-	respDiags.Append(diags...)
+	apiKeyValue := types.ObjectNull(apiKeyAttrTypes)
+	if response.ApiKey != nil || (!state.ApiKey.IsNull() && !state.ApiKey.IsUnknown()) {
+		if response.ApiKey == nil {
+			apiKeyAttributes = make(map[string]attr.Value, len(state.ApiKey.Attributes()))
+			for name, value := range state.ApiKey.Attributes() {
+				apiKeyAttributes[name] = value
+			}
+		}
+		apiKeyAttributes["value"] = framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey)
+		apiKeyValue, diags = types.ObjectValue(apiKeyAttrTypes, apiKeyAttributes)
+		respDiags.Append(diags...)
+	}
 	state.ApiKey = apiKeyValue
 	// davinci_application_id
 	state.DavinciApplicationId = types.StringValue(response.Id)

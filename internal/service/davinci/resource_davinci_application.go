@@ -66,21 +66,6 @@ func davinciApplicationStringAttribute(object types.Object, attributeName string
 	return value
 }
 
-func davinciApplicationCredentialObject(parent types.Object, parentPresent bool, attrTypes map[string]attr.Type, attributes map[string]attr.Value, credentialAttribute string, credential types.String) (types.Object, diag.Diagnostics) {
-	if !parentPresent {
-		if parent.IsNull() || parent.IsUnknown() {
-			return types.ObjectNull(attrTypes), nil
-		}
-
-		attributes = make(map[string]attr.Value, len(parent.Attributes()))
-		for name, value := range parent.Attributes() {
-			attributes[name] = value
-		}
-	}
-	attributes[credentialAttribute] = credential
-	return types.ObjectValue(attrTypes, attributes)
-}
-
 func davinciApplicationCreateCredentialValues(createResponse *pingone.DaVinciApplicationResponse, priorApiKey, priorClientSecret types.String) (types.String, types.String) {
 	var apiKeyValue, clientSecret *string
 	if createResponse != nil {

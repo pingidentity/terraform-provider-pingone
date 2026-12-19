@@ -177,15 +177,13 @@ func (state *davinciApplicationSecretResourceModel) readClientResponse(response 
 	if response.Oauth != nil {
 		clientSecret = response.Oauth.ClientSecret
 	}
-	oauthValue, diags := davinciApplicationCredentialObject(
-		state.Oauth,
-		response.Oauth != nil,
-		oauthAttrTypes,
-		map[string]attr.Value{"client_secret": types.StringNull()},
-		"client_secret",
-		framework.SecretStringPointerToTF(clientSecret, priorClientSecret),
-	)
-	respDiags.Append(diags...)
+	oauthValue := types.ObjectNull(oauthAttrTypes)
+	if response.Oauth != nil || (!state.Oauth.IsNull() && !state.Oauth.IsUnknown()) {
+		oauthValue, diags = types.ObjectValue(oauthAttrTypes, map[string]attr.Value{
+			"client_secret": framework.SecretStringPointerToTF(clientSecret, priorClientSecret),
+		})
+		respDiags.Append(diags...)
+	}
 	state.Oauth = oauthValue
 	return respDiags
 }

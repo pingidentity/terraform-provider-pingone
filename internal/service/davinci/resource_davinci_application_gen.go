@@ -296,15 +296,18 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
 		apiKeyCredential = response.ApiKey.Value
 	}
-	apiKeyValue, diags := davinciApplicationCredentialObject(
-		state.ApiKey,
-		response.ApiKey != nil,
-		apiKeyAttrTypes,
-		apiKeyAttributes,
-		"value",
-		framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey),
-	)
-	respDiags.Append(diags...)
+	apiKeyValue := types.ObjectNull(apiKeyAttrTypes)
+	if response.ApiKey != nil || (!state.ApiKey.IsNull() && !state.ApiKey.IsUnknown()) {
+		if response.ApiKey == nil {
+			apiKeyAttributes = make(map[string]attr.Value, len(state.ApiKey.Attributes()))
+			for name, value := range state.ApiKey.Attributes() {
+				apiKeyAttributes[name] = value
+			}
+		}
+		apiKeyAttributes["value"] = framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey)
+		apiKeyValue, diags = types.ObjectValue(apiKeyAttrTypes, apiKeyAttributes)
+		respDiags.Append(diags...)
+	}
 	state.ApiKey = apiKeyValue
 	// id
 	state.Id = types.StringValue(response.Id)
@@ -379,15 +382,18 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		oauthAttributes["sp_jwks_openid"] = types.StringPointerValue(response.Oauth.SpJwksOpenid)
 		oauthAttributes["sp_jwks_url"] = types.StringPointerValue(response.Oauth.SpjwksUrl)
 	}
-	oauthValue, diags := davinciApplicationCredentialObject(
-		state.Oauth,
-		response.Oauth != nil,
-		oauthAttrTypes,
-		oauthAttributes,
-		"client_secret",
-		framework.SecretStringPointerToTF(oauthClientSecret, priorClientSecret),
-	)
-	respDiags.Append(diags...)
+	oauthValue := types.ObjectNull(oauthAttrTypes)
+	if response.Oauth != nil || (!state.Oauth.IsNull() && !state.Oauth.IsUnknown()) {
+		if response.Oauth == nil {
+			oauthAttributes = make(map[string]attr.Value, len(state.Oauth.Attributes()))
+			for name, value := range state.Oauth.Attributes() {
+				oauthAttributes[name] = value
+			}
+		}
+		oauthAttributes["client_secret"] = framework.SecretStringPointerToTF(oauthClientSecret, priorClientSecret)
+		oauthValue, diags = types.ObjectValue(oauthAttrTypes, oauthAttributes)
+		respDiags.Append(diags...)
+	}
 	state.Oauth = oauthValue
 	return respDiags
 }
