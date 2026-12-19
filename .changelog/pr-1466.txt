@@ -33,3 +33,11 @@ resource/pingone_resource_secret: Added computed `secret_hash` and `previous.sec
 ```release-note:enhancement
 data-source/pingone_resource_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Return null current and previous clear secrets when values are omitted or asterisk-obfuscated.
 ```
+
+```release-note:note
+bump `github.com/pingidentity/pingone-go-client` v0.13.2 => v0.14.3
+```
+
+```release-note:note
+bump `github.com/pingidentity/pingone-go-sdk-legacy/management` v0.87.0 => v0.87.1
+```
