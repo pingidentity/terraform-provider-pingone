@@ -216,6 +216,7 @@ func (r *ResourceSecretResource) Create(ctx context.Context, req resource.Create
 	}
 
 	// Run the API call
+	var updateResponse *management.ResourceSecret
 	resp.Diagnostics.Append(legacysdk.ParseResponse(
 		ctx,
 
@@ -226,7 +227,7 @@ func (r *ResourceSecretResource) Create(ctx context.Context, req resource.Create
 		"UpdateResourceSecret",
 		legacysdk.DefaultCustomError,
 		sdk.DefaultCreateReadRetryable,
-		nil,
+		&updateResponse,
 	)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -249,8 +250,14 @@ func (r *ResourceSecretResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	// Create the state to save
+	// Create the state to save. Preserve newly disclosed credentials through a potentially omitted or masked read response.
 	state = plan
+	if updateResponse != nil {
+		resp.Diagnostics.Append(state.toState(updateResponse)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(state.toState(response)...)
