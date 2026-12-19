@@ -40,6 +40,7 @@ Read-Only:
 
 - `enabled` (Boolean)
 - `value` (String, Sensitive)
+- `value_hash` (String) A SHA-256 hash of the API key value in `sha256:<hash>` format.
 
 
 <a id="nestedatt--oauth"></a>
@@ -48,6 +49,7 @@ Read-Only:
 Read-Only:
 
 - `client_secret` (String, Sensitive)
+- `client_secret_hash` (String) A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.
 - `enforce_signed_request_openid` (Boolean)
 - `grant_types` (Set of String) Options are `authorizationCode`, `clientCredentials`, `implicit`.
 - `logout_uris` (Set of String)

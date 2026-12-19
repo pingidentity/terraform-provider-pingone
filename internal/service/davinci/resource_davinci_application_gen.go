@@ -96,6 +96,10 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
+					"value_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
+						Computed:    true,
+					},
 				},
 				Computed: true,
 				Optional: true,
@@ -135,6 +139,10 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 						PlanModifiers: []planmodifier.String{
 							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
+					},
+					"client_secret_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
+						Computed:    true,
 					},
 					"enforce_signed_request_openid": schema.BoolAttribute{
 						Optional: true,
@@ -284,16 +292,19 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 	var respDiags, diags diag.Diagnostics
 	// api_key
 	apiKeyAttrTypes := map[string]attr.Type{
-		"enabled": types.BoolType,
-		"value":   types.StringType,
+		"enabled":    types.BoolType,
+		"value":      types.StringType,
+		"value_hash": types.StringType,
 	}
 	apiKeyAttributes := map[string]attr.Value{
-		"enabled": types.BoolNull(),
-		"value":   types.StringNull(),
+		"enabled":    types.BoolNull(),
+		"value":      types.StringNull(),
+		"value_hash": types.StringNull(),
 	}
 	var apiKeyCredential *string
 	if response.ApiKey != nil {
 		apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
+		apiKeyAttributes["value_hash"] = framework.StringOkToTF(response.ApiKey.GetValueHashOk())
 		apiKeyCredential = response.ApiKey.Value
 	}
 	apiKeyValue := types.ObjectNull(apiKeyAttrTypes)
@@ -316,6 +327,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 	// oauth
 	oauthAttrTypes := map[string]attr.Type{
 		"client_secret":                 types.StringType,
+		"client_secret_hash":            types.StringType,
 		"enforce_signed_request_openid": types.BoolType,
 		"grant_types":                   types.SetType{ElemType: types.StringType},
 		"logout_uris":                   types.SetType{ElemType: types.StringType},
@@ -326,6 +338,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 	}
 	oauthAttributes := map[string]attr.Value{
 		"client_secret":                 types.StringNull(),
+		"client_secret_hash":            types.StringNull(),
 		"enforce_signed_request_openid": types.BoolNull(),
 		"grant_types":                   types.SetNull(types.StringType),
 		"logout_uris":                   types.SetNull(types.StringType),
@@ -337,6 +350,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 	var oauthClientSecret *string
 	if response.Oauth != nil {
 		oauthClientSecret = response.Oauth.ClientSecret
+		oauthAttributes["client_secret_hash"] = framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
 		// enforce_signed_request_openid is not returned by the API when false, so assume it is false if nil
 		if response.Oauth.EnforceSignedRequestOpenid == nil {
 			oauthAttributes["enforce_signed_request_openid"] = types.BoolValue(false)

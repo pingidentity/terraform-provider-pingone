@@ -84,6 +84,10 @@ func (r *davinciApplicationDataSource) Schema(ctx context.Context, req datasourc
 						Computed:  true,
 						Sensitive: true,
 					},
+					"value_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
+						Computed:    true,
+					},
 				},
 				Computed: true,
 			},
@@ -110,6 +114,10 @@ func (r *davinciApplicationDataSource) Schema(ctx context.Context, req datasourc
 					"client_secret": schema.StringAttribute{
 						Computed:  true,
 						Sensitive: true,
+					},
+					"client_secret_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
+						Computed:    true,
 					},
 					"enforce_signed_request_openid": schema.BoolAttribute{
 						Computed: true,
@@ -151,14 +159,16 @@ func (state *davinciApplicationDataSourceModel) readClientResponse(response *pin
 	var respDiags, diags diag.Diagnostics
 	// api_key
 	apiKeyAttrTypes := map[string]attr.Type{
-		"enabled": types.BoolType,
-		"value":   types.StringType,
+		"enabled":    types.BoolType,
+		"value":      types.StringType,
+		"value_hash": types.StringType,
 	}
 	apiKeyValue := types.ObjectNull(apiKeyAttrTypes)
 	if response.ApiKey != nil {
 		apiKeyValue, diags = types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
-			"enabled": types.BoolValue(response.ApiKey.Enabled),
-			"value":   framework.SecretStringPointerToTF(response.ApiKey.Value, types.StringNull()),
+			"enabled":    types.BoolValue(response.ApiKey.Enabled),
+			"value":      framework.SecretStringPointerToTF(response.ApiKey.Value, types.StringNull()),
+			"value_hash": framework.StringOkToTF(response.ApiKey.GetValueHashOk()),
 		})
 		respDiags.Append(diags...)
 	}
@@ -170,6 +180,7 @@ func (state *davinciApplicationDataSourceModel) readClientResponse(response *pin
 	// oauth
 	oauthAttrTypes := map[string]attr.Type{
 		"client_secret":                 types.StringType,
+		"client_secret_hash":            types.StringType,
 		"enforce_signed_request_openid": types.BoolType,
 		"grant_types":                   types.SetType{ElemType: types.StringType},
 		"logout_uris":                   types.SetType{ElemType: types.StringType},
@@ -192,6 +203,7 @@ func (state *davinciApplicationDataSourceModel) readClientResponse(response *pin
 	respDiags.Append(diags...)
 	oauthValue, diags := types.ObjectValue(oauthAttrTypes, map[string]attr.Value{
 		"client_secret":                 framework.SecretStringPointerToTF(response.Oauth.ClientSecret, types.StringNull()),
+		"client_secret_hash":            framework.StringOkToTF(response.Oauth.GetClientSecretHashOk()),
 		"enforce_signed_request_openid": types.BoolPointerValue(response.Oauth.EnforceSignedRequestOpenid),
 		"grant_types":                   oauthGrantTypesValue,
 		"logout_uris":                   oauthLogoutUrisValue,

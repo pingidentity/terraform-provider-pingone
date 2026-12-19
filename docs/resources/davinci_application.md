@@ -85,6 +85,7 @@ Optional:
 Read-Only:
 
 - `value` (String, Sensitive)
+- `value_hash` (String) A SHA-256 hash of the API key value in `sha256:<hash>` format.
 
 
 <a id="nestedatt--oauth"></a>
@@ -103,6 +104,7 @@ Optional:
 Read-Only:
 
 - `client_secret` (String, Sensitive)
+- `client_secret_hash` (String) A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.
 
 ## Import
 

@@ -64,6 +64,7 @@ Read-Only:
 
 - `enabled` (Boolean)
 - `value` (String, Sensitive)
+- `value_hash` (String) A SHA-256 hash of the API key value in `sha256:<hash>` format.
 
 ## Import
 

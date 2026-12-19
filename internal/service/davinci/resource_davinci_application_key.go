@@ -96,6 +96,10 @@ func (r *davinciApplicationKeyResource) Schema(ctx context.Context, req resource
 							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
+					"value_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
+						Computed:    true,
+					},
 				},
 				Computed: true,
 				PlanModifiers: []planmodifier.Object{
@@ -174,16 +178,19 @@ func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pi
 	var respDiags, diags diag.Diagnostics
 	// api_key
 	apiKeyAttrTypes := map[string]attr.Type{
-		"enabled": types.BoolType,
-		"value":   types.StringType,
+		"enabled":    types.BoolType,
+		"value":      types.StringType,
+		"value_hash": types.StringType,
 	}
 	apiKeyAttributes := map[string]attr.Value{
-		"enabled": types.BoolNull(),
-		"value":   types.StringNull(),
+		"enabled":    types.BoolNull(),
+		"value":      types.StringNull(),
+		"value_hash": types.StringNull(),
 	}
 	var apiKeyCredential *string
 	if response.ApiKey != nil {
 		apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
+		apiKeyAttributes["value_hash"] = framework.StringOkToTF(response.ApiKey.GetValueHashOk())
 		apiKeyCredential = response.ApiKey.Value
 	}
 	apiKeyValue := types.ObjectNull(apiKeyAttrTypes)

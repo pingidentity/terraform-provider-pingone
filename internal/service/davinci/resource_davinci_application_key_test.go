@@ -19,7 +19,8 @@ import (
 )
 
 var (
-	currentApiKey string
+	currentApiKey     string
+	currentApiKeyHash string
 )
 
 func TestAccDavinciApplicationKey_RemovalDrift(t *testing.T) {
@@ -97,7 +98,7 @@ func TestAccDavinciApplicationKey_Rotate(t *testing.T) {
 			{
 				// Create the application
 				Config: davinciApplicationKey_ApplicationOnlyHCL(resourceName),
-				Check:  davinciApplicationKey_GetApplicationApiKey(fmt.Sprintf("pingone_davinci_application.%s", resourceName), &currentApiKey),
+				Check:  davinciApplicationKey_GetApplicationApiKey(fmt.Sprintf("pingone_davinci_application.%s", resourceName), &currentApiKey, &currentApiKeyHash),
 			},
 			{
 				// Initial rotation on create
@@ -105,7 +106,7 @@ func TestAccDavinciApplicationKey_Rotate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					davinciApplicationKey_checkExpectedKey(t, resourceName, true),
 					davinciApplicationKey_CheckComputedValues(resourceName),
-					davinciApplicationKey_GetApplicationApiKey(resourceFullName, &currentApiKey),
+					davinciApplicationKey_GetApplicationApiKey(resourceFullName, &currentApiKey, &currentApiKeyHash),
 				),
 			},
 			{
@@ -114,7 +115,7 @@ func TestAccDavinciApplicationKey_Rotate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					davinciApplicationKey_checkExpectedKey(t, resourceName, false),
 					davinciApplicationKey_CheckComputedValues(resourceName),
-					davinciApplicationKey_GetApplicationApiKey(resourceFullName, &currentApiKey),
+					davinciApplicationKey_GetApplicationApiKey(resourceFullName, &currentApiKey, &currentApiKeyHash),
 				),
 			},
 			{
@@ -123,7 +124,7 @@ func TestAccDavinciApplicationKey_Rotate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					davinciApplicationKey_checkExpectedKey(t, resourceName, true),
 					davinciApplicationKey_CheckComputedValues(resourceName),
-					davinciApplicationKey_GetApplicationApiKey(resourceFullName, &currentApiKey),
+					davinciApplicationKey_GetApplicationApiKey(resourceFullName, &currentApiKey, &currentApiKeyHash),
 				),
 			},
 			{
@@ -132,7 +133,7 @@ func TestAccDavinciApplicationKey_Rotate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					davinciApplicationKey_checkExpectedKey(t, resourceName, false),
 					davinciApplicationKey_CheckComputedValues(resourceName),
-					davinciApplicationKey_GetApplicationApiKey(resourceFullName, &currentApiKey),
+					davinciApplicationKey_GetApplicationApiKey(resourceFullName, &currentApiKey, &currentApiKeyHash),
 				),
 			},
 			{
@@ -246,7 +247,7 @@ func davinciApplicationKey_GetIDs(resourceName string, environmentId, id *string
 	}
 }
 
-func davinciApplicationKey_GetApplicationApiKey(resourceFullName string, apiKey *string) resource.TestCheckFunc {
+func davinciApplicationKey_GetApplicationApiKey(resourceFullName string, apiKey, apiKeyHash *string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 
 		rs, ok := s.RootModule().Resources[resourceFullName]
@@ -255,6 +256,9 @@ func davinciApplicationKey_GetApplicationApiKey(resourceFullName string, apiKey 
 		}
 		if apiKey != nil {
 			*apiKey = rs.Primary.Attributes["api_key.value"]
+		}
+		if apiKeyHash != nil {
+			*apiKeyHash = rs.Primary.Attributes["api_key.value_hash"]
 		}
 
 		return nil
@@ -274,15 +278,25 @@ func davinciApplicationKey_checkExpectedKey(_ *testing.T, resourceName string, e
 			return fmt.Errorf("resource not found: pingone_davinci_application_key.%s", resourceName)
 		}
 		apiKey, known := rs.Primary.Attributes["api_key.value"]
-		if !known || strings.Trim(apiKey, "*") == "" || strings.Trim(currentApiKey, "*") == "" {
-			// A withheld value cannot prove rotation or its absence.
+		if known && strings.Trim(apiKey, "*") != "" && strings.Trim(currentApiKey, "*") != "" {
+			if expectRotation && apiKey == currentApiKey {
+				return fmt.Errorf("expected the current API key to have rotated, but the key has not changed")
+			}
+			if !expectRotation && apiKey != currentApiKey {
+				return fmt.Errorf("expected the current API key to remain unchanged")
+			}
 			return nil
 		}
-		if expectRotation && apiKey == currentApiKey {
-			return fmt.Errorf("expected the current API key to have rotated, but the key has not changed")
-		}
-		if !expectRotation && apiKey != currentApiKey {
-			return fmt.Errorf("expected the current API key to remain unchanged")
+
+		// Compare credential fingerprints when cleartext is withheld or unavailable.
+		apiKeyHash := rs.Primary.Attributes["api_key.value_hash"]
+		if apiKeyHash != "" && currentApiKeyHash != "" {
+			if expectRotation && apiKeyHash == currentApiKeyHash {
+				return fmt.Errorf("expected the current API key to have rotated, but its hash has not changed")
+			}
+			if !expectRotation && apiKeyHash != currentApiKeyHash {
+				return fmt.Errorf("expected the current API key hash to remain unchanged")
+			}
 		}
 		return nil
 	}

@@ -1,21 +1,21 @@
 ```release-note:enhancement
-resource/pingone_davinci_application: Handle omitted or asterisk-obfuscated `api_key.value` and `oauth.client_secret` values while preserving clear creation responses and usable plan/state credentials during create, refresh, and update.
+resource/pingone_davinci_application: Added computed `api_key.value_hash` and `oauth.client_secret_hash` attributes. Handle omitted or asterisk-obfuscated clear values while preserving clear creation responses and usable plan/state credentials during create, refresh, and update.
 ```
 
 ```release-note:enhancement
-resource/pingone_davinci_application_secret: Handle omitted or asterisk-obfuscated `oauth.client_secret` values, preserving usable known clear values during refresh and returning null when a new rotated secret is withheld.
+resource/pingone_davinci_application_secret: Added computed `oauth.client_secret_hash`. Handle omitted or asterisk-obfuscated clear values, preserving usable known clear values during refresh and returning null when a new rotated secret is withheld.
 ```
 
 ```release-note:enhancement
-resource/pingone_davinci_application_key: Handle omitted or asterisk-obfuscated `api_key.value` values, preserving usable known clear values during refresh and returning null when a new rotated key is withheld.
+resource/pingone_davinci_application_key: Added computed `api_key.value_hash`. Handle omitted or asterisk-obfuscated clear values, preserving usable known clear values during refresh and returning null when a new rotated key is withheld.
 ```
 
 ```release-note:enhancement
-data-source/pingone_davinci_application: Return null `api_key.value` and `oauth.client_secret` values when clear credentials are omitted or asterisk-obfuscated.
+data-source/pingone_davinci_application: Added computed `api_key.value_hash` and `oauth.client_secret_hash` attributes. Return null clear values when clear credentials are omitted or asterisk-obfuscated.
 ```
 
 ```release-note:enhancement
-data-source/pingone_davinci_applications: Return null `api_key.value` and `oauth.client_secret` values for each application when clear credentials are omitted or asterisk-obfuscated.
+data-source/pingone_davinci_applications: Added computed `api_key.value_hash` and `oauth.client_secret_hash` attributes for each application. Return null clear values when clear credentials are omitted or asterisk-obfuscated.
 ```
 
 ```release-note:enhancement

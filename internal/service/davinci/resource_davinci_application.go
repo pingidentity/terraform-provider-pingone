@@ -19,11 +19,13 @@ import (
 
 var (
 	davinciApplicationApiKeyDefault = types.ObjectValueMust(map[string]attr.Type{
-		"enabled": types.BoolType,
-		"value":   types.StringType,
+		"enabled":    types.BoolType,
+		"value":      types.StringType,
+		"value_hash": types.StringType,
 	}, map[string]attr.Value{
-		"enabled": types.BoolValue(true),
-		"value":   types.StringUnknown(),
+		"enabled":    types.BoolValue(true),
+		"value":      types.StringUnknown(),
+		"value_hash": types.StringUnknown(),
 	})
 	davinciApplicationOauthGrantTypesDefault = types.SetValueMust(types.StringType, []attr.Value{
 		types.StringValue("authorizationCode"),
@@ -35,6 +37,7 @@ var (
 	emptySetDefault                = types.SetValueMust(types.StringType, nil)
 	davinciApplicationOauthDefault = types.ObjectValueMust(map[string]attr.Type{
 		"client_secret":                 types.StringType,
+		"client_secret_hash":            types.StringType,
 		"enforce_signed_request_openid": types.BoolType,
 		"grant_types":                   types.SetType{ElemType: types.StringType},
 		"logout_uris":                   types.SetType{ElemType: types.StringType},
@@ -44,6 +47,7 @@ var (
 		"sp_jwks_url":                   types.StringType,
 	}, map[string]attr.Value{
 		"client_secret":                 types.StringUnknown(),
+		"client_secret_hash":            types.StringUnknown(),
 		"enforce_signed_request_openid": types.BoolValue(false),
 		"grant_types":                   davinciApplicationOauthGrantTypesDefault,
 		"logout_uris":                   emptySetDefault,

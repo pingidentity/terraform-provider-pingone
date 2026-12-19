@@ -116,6 +116,10 @@ func (r *davinciApplicationSecretResource) Schema(ctx context.Context, req resou
 							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
+					"client_secret_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
+						Computed:    true,
+					},
 				},
 				Computed: true,
 				PlanModifiers: []planmodifier.Object{
@@ -171,16 +175,20 @@ func (state *davinciApplicationSecretResourceModel) readClientResponse(response 
 	state.Id = types.StringValue(response.Id)
 	// oauth
 	oauthAttrTypes := map[string]attr.Type{
-		"client_secret": types.StringType,
+		"client_secret":      types.StringType,
+		"client_secret_hash": types.StringType,
 	}
 	var clientSecret *string
+	clientSecretHash := types.StringNull()
 	if response.Oauth != nil {
 		clientSecret = response.Oauth.ClientSecret
+		clientSecretHash = framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
 	}
 	oauthValue := types.ObjectNull(oauthAttrTypes)
 	if response.Oauth != nil || (!state.Oauth.IsNull() && !state.Oauth.IsUnknown()) {
 		oauthValue, diags = types.ObjectValue(oauthAttrTypes, map[string]attr.Value{
-			"client_secret": framework.SecretStringPointerToTF(clientSecret, priorClientSecret),
+			"client_secret":      framework.SecretStringPointerToTF(clientSecret, priorClientSecret),
+			"client_secret_hash": clientSecretHash,
 		})
 		respDiags.Append(diags...)
 	}
