@@ -10,7 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/pingidentity/pingone-go-client/pingone"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest"
@@ -74,6 +76,108 @@ func TestAccDavinciApplicationKey_RemovalDrift(t *testing.T) {
 				},
 				RefreshState:       true,
 				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
+func TestAccDavinciApplicationKey_HashDrift(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_davinci_application_key.%s", resourceName)
+	parentFullName := fmt.Sprintf("pingone_davinci_application.%s", resourceName)
+	config := davinciApplicationKey_FirstRotateHCL(resourceName)
+
+	var environmentID, applicationID string
+	var externalHash, initialSiblingHash string
+
+	var p1Client *pingone.APIClient
+	ctx := context.Background()
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			if os.Getenv("PINGONE_MOCK_SECRET_API_VERSION") != "v2" {
+				t.Skip("requires PINGONE_MOCK_SECRET_API_VERSION=v2")
+			}
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			acctest.PreCheckNoBeta(t)
+			p1Client = acctest.PreCheckTestClient(ctx, t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		CheckDestroy:             davinciApplication_CheckDestroy,
+		ErrorCheck:               acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					davinciApplicationKey_GetIDs(resourceFullName, &environmentID, &applicationID),
+					resource.TestMatchResourceAttr(resourceFullName, "api_key.value_hash", regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)),
+					davinciApplicationSecret_GetApplicationSecret(parentFullName, nil, &initialSiblingHash),
+					resource.TestMatchResourceAttr(parentFullName, "oauth.client_secret_hash", regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)),
+				),
+			},
+			{
+				PreConfig: func() {
+					environmentUUID, err := uuid.Parse(environmentID)
+					if err != nil {
+						t.Fatalf("invalid environment ID: %v", err)
+					}
+					response, _, err := p1Client.DaVinciApplicationsApi.RotateKeyByDavinciApplicationId(ctx, environmentUUID, applicationID).RequestBody(map[string]interface{}{}).Execute()
+					if err != nil {
+						t.Fatalf("failed to rotate the DaVinci application API key externally: %v", err)
+					}
+					if response == nil {
+						t.Fatal("external DaVinci application API key rotation returned no response")
+					}
+					hash, ok := response.ApiKey.GetValueHashOk()
+					if !ok || hash == nil || *hash == "" {
+						t.Fatal("external DaVinci application API key rotation returned no key hash")
+					}
+					externalHash = *hash
+				},
+				RefreshState:       true,
+				ExpectNonEmptyPlan: true,
+				RefreshPlanChecks: resource.RefreshPlanChecks{
+					PostRefresh: []plancheck.PlanCheck{plancheck.ExpectResourceAction(resourceFullName, plancheck.ResourceActionReplace)},
+				},
+			},
+			{
+				RefreshState:       true,
+				ExpectNonEmptyPlan: true,
+				RefreshPlanChecks: resource.RefreshPlanChecks{
+					PostRefresh: []plancheck.PlanCheck{plancheck.ExpectResourceAction(resourceFullName, plancheck.ResourceActionReplace)},
+				},
+			},
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrWith(resourceFullName, "api_key.value_hash", func(value string) error {
+						if value == externalHash {
+							return fmt.Errorf("expected a new API key hash different from the external rotation")
+						}
+						return nil
+					}),
+					resource.TestMatchResourceAttr(resourceFullName, "api_key.value_hash", regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)),
+					resource.TestCheckResourceAttrSet(resourceFullName, "api_key.value"),
+					resource.TestCheckResourceAttrWith(resourceFullName, "id", func(value string) error {
+						if value != applicationID {
+							return fmt.Errorf("expected parent application ID to be preserved")
+						}
+						return nil
+					}),
+					resource.TestCheckResourceAttrWith(parentFullName, "oauth.client_secret_hash", func(value string) error {
+						if value != initialSiblingHash {
+							return fmt.Errorf("expected sibling OAuth secret hash to be preserved")
+						}
+						return nil
+					}),
+				),
+			},
+			{
+				Config:   config,
+				PlanOnly: true,
 			},
 		},
 	})

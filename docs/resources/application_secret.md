@@ -2,12 +2,12 @@
 page_title: "pingone_application_secret Resource - terraform-provider-pingone"
 subcategory: "SSO"
 description: |-
-  Resource to generate and read an application secret for an administrator defined application configured in PingOne.
+  Resource to generate and read an application secret for an administrator defined application configured in PingOne. When the API returns a credential fingerprint, an out-of-band change forces replacement and regeneration. Older APIs without fingerprints cannot detect this drift.
 ---
 
 # pingone_application_secret (Resource)
 
-Resource to generate and read an application secret for an administrator defined application configured in PingOne.
+Resource to generate and read an application secret for an administrator defined application configured in PingOne. When the API returns a credential fingerprint, an out-of-band change forces replacement and regeneration. Older APIs without fingerprints cannot detect this drift.
 
 ## Example Usage
 

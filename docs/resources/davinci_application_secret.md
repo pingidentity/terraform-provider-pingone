@@ -2,12 +2,12 @@
 page_title: "pingone_davinci_application_secret Resource - terraform-provider-pingone"
 subcategory: "DaVinci"
 description: |-
-  Resource to rotate the OAuth client secret for a DaVinci application.
+  Resource to rotate the OAuth client secret for a DaVinci application. When the API returns a credential fingerprint, an out-of-band change forces replacement and rotation. Older APIs without fingerprints cannot detect this drift.
 ---
 
 # pingone_davinci_application_secret (Resource)
 
-Resource to rotate the OAuth client secret for a DaVinci application.
+Resource to rotate the OAuth client secret for a DaVinci application. When the API returns a credential fingerprint, an out-of-band change forces replacement and rotation. Older APIs without fingerprints cannot detect this drift.
 
 ## Example Usage
 

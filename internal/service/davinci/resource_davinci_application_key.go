@@ -79,7 +79,7 @@ type davinciApplicationKeyResourceModel struct {
 
 func (r *davinciApplicationKeyResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Resource to rotate the API key for a DaVinci application.",
+		Description: "Resource to rotate the API key for a DaVinci application. When the API returns a credential fingerprint, an out-of-band change forces replacement and rotation. Older APIs without fingerprints cannot detect this drift.",
 		Attributes: map[string]schema.Attribute{
 			"api_key": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{
@@ -147,8 +147,8 @@ func (r *davinciApplicationKeyResource) Schema(ctx context.Context, req resource
 
 // Rotate the api key via RequiresReplace when the trigger values change
 func (r *davinciApplicationKeyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	// Destruction plan
-	if req.Plan.Raw.IsNull() {
+	// Destruction and creation plans do not have a managed credential hash to compare.
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
 
@@ -171,9 +171,20 @@ func (r *davinciApplicationKeyResource) ModifyPlan(ctx context.Context, req reso
 
 	for k, v := range planValues {
 		if stateValue, ok := stateValues[k]; ok && (v == types.StringUnknown() || !stateValue.Equal(v)) {
-			resp.RequiresReplace = path.Paths{path.Root("rotation_trigger_values")}
+			resp.RequiresReplace = append(resp.RequiresReplace, path.Root("rotation_trigger_values"))
 			break
 		}
+	}
+
+	hashDrift, d := framework.HasCredentialHashDrift(ctx, req.Private)
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if hashDrift {
+		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("api_key").AtName("value_hash"))
+		// Refresh can already contain the new backend hash. Plan a newly generated hash so Terraform produces an actual replacement diff.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("api_key").AtName("value_hash"), types.StringUnknown())...)
 	}
 }
 
@@ -251,6 +262,12 @@ func (r *davinciApplicationKeyResource) Create(ctx context.Context, req resource
 		return
 	}
 
+	generatedHash, hasGeneratedHash := responseData.ApiKey.GetValueHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Save data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -303,6 +320,13 @@ func (r *davinciApplicationKeyResource) Read(ctx context.Context, req resource.R
 	// Remove from state if resource is not found
 	if responseData == nil {
 		resp.State.RemoveResource(ctx)
+		return
+	}
+
+	priorHash := davinciApplicationStringAttribute(data.ApiKey, "value_hash").ValueString()
+	observedHash, hasObservedHash := responseData.ApiKey.GetValueHashOk()
+	resp.Diagnostics.Append(framework.RecordObservedCredentialHash(ctx, resp.Private, priorHash, observedHash, hasObservedHash)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 

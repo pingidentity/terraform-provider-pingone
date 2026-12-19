@@ -78,7 +78,7 @@ type davinciApplicationSecretResourceModel struct {
 
 func (r *davinciApplicationSecretResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Resource to rotate the OAuth client secret for a DaVinci application.",
+		Description: "Resource to rotate the OAuth client secret for a DaVinci application. When the API returns a credential fingerprint, an out-of-band change forces replacement and rotation. Older APIs without fingerprints cannot detect this drift.",
 		Attributes: map[string]schema.Attribute{
 			"davinci_application_id": schema.StringAttribute{
 				Required:    true,
@@ -140,8 +140,8 @@ func (r *davinciApplicationSecretResource) Schema(ctx context.Context, req resou
 
 // Rotate the client secret via RequiresReplace when the trigger values change
 func (r *davinciApplicationSecretResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	// Destruction plan
-	if req.Plan.Raw.IsNull() {
+	// Destruction and creation plans do not have a managed credential hash to compare.
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
 
@@ -164,9 +164,20 @@ func (r *davinciApplicationSecretResource) ModifyPlan(ctx context.Context, req r
 
 	for k, v := range planValues {
 		if stateValue, ok := stateValues[k]; ok && (v == types.StringUnknown() || !stateValue.Equal(v)) {
-			resp.RequiresReplace = path.Paths{path.Root("rotation_trigger_values")}
+			resp.RequiresReplace = append(resp.RequiresReplace, path.Root("rotation_trigger_values"))
 			break
 		}
+	}
+
+	hashDrift, d := framework.HasCredentialHashDrift(ctx, req.Private)
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if hashDrift {
+		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("oauth").AtName("client_secret_hash"))
+		// Refresh can already contain the new backend hash. Plan a newly generated hash so Terraform produces an actual replacement diff.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("oauth").AtName("client_secret_hash"), types.StringUnknown())...)
 	}
 }
 
@@ -244,6 +255,12 @@ func (r *davinciApplicationSecretResource) Create(ctx context.Context, req resou
 		return
 	}
 
+	generatedHash, hasGeneratedHash := responseData.Oauth.GetClientSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Save data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -296,6 +313,13 @@ func (r *davinciApplicationSecretResource) Read(ctx context.Context, req resourc
 	// Remove from state if resource is not found
 	if responseData == nil {
 		resp.State.RemoveResource(ctx)
+		return
+	}
+
+	priorHash := davinciApplicationStringAttribute(data.Oauth, "client_secret_hash").ValueString()
+	observedHash, hasObservedHash := responseData.Oauth.GetClientSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordObservedCredentialHash(ctx, resp.Private, priorHash, observedHash, hasObservedHash)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 

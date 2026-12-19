@@ -69,7 +69,7 @@ func (r *ResourceSecretResource) Schema(ctx context.Context, req resource.Schema
 
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		Description: "Resource to generate and read an resource secret for an administrator defined resource configured in PingOne.",
+		Description: "Resource to generate and read an resource secret for an administrator defined resource configured in PingOne. When the API returns a credential fingerprint, an out-of-band change forces replacement and regeneration. Older APIs without fingerprints cannot detect this drift.",
 
 		Attributes: map[string]schema.Attribute{
 			"environment_id": framework.Attr_LinkID(
@@ -135,8 +135,8 @@ func (r *ResourceSecretResource) Schema(ctx context.Context, req resource.Schema
 // ModifyPlan
 func (r *ResourceSecretResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 
-	// Destruction plan
-	if req.Plan.Raw.IsNull() {
+	// Destruction and creation plans do not have a managed credential hash to compare.
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
 
@@ -159,9 +159,20 @@ func (r *ResourceSecretResource) ModifyPlan(ctx context.Context, req resource.Mo
 
 	for k, v := range planValues {
 		if stateValue, ok := stateValues[k]; ok && (v == types.StringUnknown() || !stateValue.Equal(v)) {
-			resp.RequiresReplace = path.Paths{path.Root("regenerate_trigger_values")}
+			resp.RequiresReplace = append(resp.RequiresReplace, path.Root("regenerate_trigger_values"))
 			break
 		}
+	}
+
+	hashDrift, d := framework.HasCredentialHashDrift(ctx, req.Private)
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if hashDrift {
+		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("secret_hash"))
+		// Refresh can already contain the new backend hash. Plan a newly generated hash so Terraform produces an actual replacement diff.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("secret_hash"), types.StringUnknown())...)
 	}
 
 }
@@ -261,6 +272,11 @@ func (r *ResourceSecretResource) Create(ctx context.Context, req resource.Create
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(state.toState(response)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	generatedHash, hasGeneratedHash := updateResponse.GetSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -301,6 +317,12 @@ func (r *ResourceSecretResource) Read(ctx context.Context, req resource.ReadRequ
 	// Remove from state if resource is not found
 	if response == nil {
 		resp.State.RemoveResource(ctx)
+		return
+	}
+
+	observedHash, hasObservedHash := response.GetSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordObservedCredentialHash(ctx, resp.Private, data.SecretHash.ValueString(), observedHash, hasObservedHash)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
@@ -354,6 +376,11 @@ func (r *ResourceSecretResource) Update(ctx context.Context, req resource.Update
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(state.toState(response)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	generatedHash, hasGeneratedHash := response.GetSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 

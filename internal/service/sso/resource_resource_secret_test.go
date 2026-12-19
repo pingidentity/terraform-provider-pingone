@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/pingidentity/pingone-go-sdk-legacy/management"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest"
 	acctestlegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/legacysdk"
 	baselegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/service/base/legacysdk"
@@ -71,6 +73,103 @@ func TestAccResourceSecret_RemovalDrift(t *testing.T) {
 				},
 				RefreshState:       true,
 				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
+func TestAccResourceSecret_HashDrift(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_resource_secret.%s", resourceName)
+	parentFullName := fmt.Sprintf("pingone_resource.%s", resourceName)
+	name := resourceName
+	config := testAccResourceSecretConfig_Full(resourceName, name)
+
+	var environmentID, resourceID, externalHash, parentID string
+
+	var p1Client *client.Client
+	ctx := context.Background()
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			if os.Getenv("PINGONE_MOCK_SECRET_API_VERSION") != "v2" {
+				t.Skip("requires PINGONE_MOCK_SECRET_API_VERSION=v2")
+			}
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			acctest.PreCheckNoBeta(t)
+			p1Client = acctestlegacysdk.PreCheckTestClient(ctx, t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		CheckDestroy:             sso.ResourceSecret_CheckDestroy,
+		ErrorCheck:               acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					sso.ResourceSecret_GetIDs(resourceFullName, &environmentID, &resourceID),
+					resource.TestCheckResourceAttrWith(parentFullName, "id", func(value string) error {
+						if value == "" {
+							return fmt.Errorf("expected parent resource ID to be set")
+						}
+						parentID = value
+						return nil
+					}),
+					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
+				),
+			},
+			{
+				PreConfig: func() {
+					response, _, err := p1Client.API.ManagementAPIClient.ResourceClientSecretApi.UpdateResourceSecret(ctx, environmentID, resourceID).ResourceSecret(*management.NewResourceSecret()).Execute()
+					if err != nil {
+						t.Fatalf("failed to rotate the resource secret externally: %v", err)
+					}
+					if response == nil {
+						t.Fatal("external resource secret rotation returned no response")
+					}
+					hash, ok := response.GetSecretHashOk()
+					if !ok || hash == nil || *hash == "" {
+						t.Fatal("external resource secret rotation returned no secret hash")
+					}
+					externalHash = *hash
+				},
+				RefreshState:       true,
+				ExpectNonEmptyPlan: true,
+				RefreshPlanChecks: resource.RefreshPlanChecks{
+					PostRefresh: []plancheck.PlanCheck{plancheck.ExpectResourceAction(resourceFullName, plancheck.ResourceActionReplace)},
+				},
+			},
+			{
+				RefreshState:       true,
+				ExpectNonEmptyPlan: true,
+				RefreshPlanChecks: resource.RefreshPlanChecks{
+					PostRefresh: []plancheck.PlanCheck{plancheck.ExpectResourceAction(resourceFullName, plancheck.ResourceActionReplace)},
+				},
+			},
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrWith(resourceFullName, "secret_hash", func(value string) error {
+						if value == externalHash {
+							return fmt.Errorf("expected a new secret hash different from the external rotation")
+						}
+						return nil
+					}),
+					resource.TestMatchResourceAttr(resourceFullName, "secret_hash", secretHashRegexp),
+					resource.TestCheckResourceAttrSet(resourceFullName, "secret"),
+					resource.TestCheckResourceAttrWith(parentFullName, "id", func(value string) error {
+						if value != parentID {
+							return fmt.Errorf("expected parent resource ID to be preserved")
+						}
+						return nil
+					}),
+				),
+			},
+			{
+				Config:   config,
+				PlanOnly: true,
 			},
 		},
 	})

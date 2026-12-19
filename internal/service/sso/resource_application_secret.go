@@ -64,7 +64,7 @@ func (r *ApplicationSecretResource) Metadata(ctx context.Context, req resource.M
 func (r *ApplicationSecretResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		Description: "Resource to generate and read an application secret for an administrator defined application configured in PingOne.",
+		Description: "Resource to generate and read an application secret for an administrator defined application configured in PingOne. When the API returns a credential fingerprint, an out-of-band change forces replacement and regeneration. Older APIs without fingerprints cannot detect this drift.",
 
 		Attributes: map[string]schema.Attribute{
 			"environment_id": framework.Attr_LinkID(
@@ -129,8 +129,8 @@ func (r *ApplicationSecretResource) Schema(ctx context.Context, req resource.Sch
 // ModifyPlan
 func (r *ApplicationSecretResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 
-	// Destruction plan
-	if req.Plan.Raw.IsNull() {
+	// Destruction and creation plans do not have a managed credential hash to compare.
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
 
@@ -153,9 +153,20 @@ func (r *ApplicationSecretResource) ModifyPlan(ctx context.Context, req resource
 
 	for k, v := range planValues {
 		if stateValue, ok := stateValues[k]; ok && (v == types.StringUnknown() || !stateValue.Equal(v)) {
-			resp.RequiresReplace = path.Paths{path.Root("regenerate_trigger_values")}
+			resp.RequiresReplace = append(resp.RequiresReplace, path.Root("regenerate_trigger_values"))
 			break
 		}
+	}
+
+	hashDrift, d := framework.HasCredentialHashDrift(ctx, req.Private)
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if hashDrift {
+		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("secret_hash"))
+		// Refresh can already contain the new backend hash. Plan a newly generated hash so Terraform produces an actual replacement diff.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("secret_hash"), types.StringUnknown())...)
 	}
 
 }
@@ -255,6 +266,11 @@ func (r *ApplicationSecretResource) Create(ctx context.Context, req resource.Cre
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(state.toState(response)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	generatedHash, hasGeneratedHash := updateResponse.GetSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -295,6 +311,12 @@ func (r *ApplicationSecretResource) Read(ctx context.Context, req resource.ReadR
 	// Remove from state if resource is not found
 	if response == nil {
 		resp.State.RemoveResource(ctx)
+		return
+	}
+
+	observedHash, hasObservedHash := response.GetSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordObservedCredentialHash(ctx, resp.Private, data.SecretHash.ValueString(), observedHash, hasObservedHash)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
@@ -348,6 +370,11 @@ func (r *ApplicationSecretResource) Update(ctx context.Context, req resource.Upd
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(state.toState(response)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	generatedHash, hasGeneratedHash := response.GetSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
