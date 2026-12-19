@@ -189,17 +189,14 @@ func (state *davinciApplicationsDataSourceModel) readClientResponse(response *pi
 	davinciApplicationsElementType := types.ObjectType{AttrTypes: davinciApplicationsAttrTypes}
 	var davinciApplicationsValues []attr.Value
 	for _, davinciApplicationsResponseValue := range response.Embedded.DavinciApplications {
-		davinciApplicationsApiKeyValue := types.ObjectNull(davinciApplicationsApiKeyAttrTypes)
-		if davinciApplicationsResponseValue.ApiKey != nil {
-			davinciApplicationsApiKeyValue, diags = types.ObjectValue(davinciApplicationsApiKeyAttrTypes, map[string]attr.Value{
-				"enabled":    types.BoolValue(davinciApplicationsResponseValue.ApiKey.Enabled),
-				"value":      framework.SecretStringPointerToTF(davinciApplicationsResponseValue.ApiKey.Value, types.StringNull()),
-				"value_hash": framework.StringOkToTF(davinciApplicationsResponseValue.ApiKey.GetValueHashOk()),
-			})
-			respDiags.Append(diags...)
-		}
+		davinciApplicationsApiKeyValue, diags := types.ObjectValue(davinciApplicationsApiKeyAttrTypes, map[string]attr.Value{
+			"enabled":    types.BoolValue(davinciApplicationsResponseValue.ApiKey.Enabled),
+			"value":      framework.SecretStringPointerToTF(davinciApplicationsResponseValue.ApiKey.Value, types.StringNull()),
+			"value_hash": framework.StringOkToTF(davinciApplicationsResponseValue.ApiKey.GetValueHashOk()),
+		})
+		respDiags.Append(diags...)
 		davinciApplicationsOauthValue := types.ObjectNull(davinciApplicationsOauthAttrTypes)
-		if davinciApplicationsResponseValue.Oauth != nil {
+		{
 			davinciApplicationsOauthGrantTypesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.GrantTypes)
 			respDiags.Append(diags...)
 			davinciApplicationsOauthLogoutUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.LogoutUris)

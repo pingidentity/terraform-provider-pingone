@@ -307,25 +307,12 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		"value":      types.StringNull(),
 		"value_hash": types.StringNull(),
 	}
-	var apiKeyCredential *string
-	if response.ApiKey != nil {
-		apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
-		apiKeyAttributes["value_hash"] = framework.StringOkToTF(response.ApiKey.GetValueHashOk())
-		apiKeyCredential = response.ApiKey.Value
-	}
-	apiKeyValue := types.ObjectNull(apiKeyAttrTypes)
-	if response.ApiKey != nil || (!state.ApiKey.IsNull() && !state.ApiKey.IsUnknown()) {
-		if response.ApiKey == nil {
-			apiKeyAttributes = make(map[string]attr.Value, len(state.ApiKey.Attributes()))
-			for name, value := range state.ApiKey.Attributes() {
-				apiKeyAttributes[name] = value
-			}
-			apiKeyAttributes["value_hash"] = types.StringNull()
-		}
-		apiKeyAttributes["value"] = framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey)
-		apiKeyValue, diags = types.ObjectValue(apiKeyAttrTypes, apiKeyAttributes)
-		respDiags.Append(diags...)
-	}
+	apiKeyCredential := response.ApiKey.Value
+	apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
+	apiKeyAttributes["value_hash"] = framework.StringOkToTF(response.ApiKey.GetValueHashOk())
+	apiKeyAttributes["value"] = framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey)
+	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, apiKeyAttributes)
+	respDiags.Append(diags...)
 	state.ApiKey = apiKeyValue
 	// id
 	state.Id = types.StringValue(response.Id)
@@ -354,68 +341,55 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		"sp_jwks_openid":                types.StringNull(),
 		"sp_jwks_url":                   types.StringNull(),
 	}
-	var oauthClientSecret *string
-	if response.Oauth != nil {
-		oauthClientSecret = response.Oauth.ClientSecret
-		oauthAttributes["client_secret_hash"] = framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
-		// enforce_signed_request_openid is not returned by the API when false, so assume it is false if nil
-		if response.Oauth.EnforceSignedRequestOpenid == nil {
-			oauthAttributes["enforce_signed_request_openid"] = types.BoolValue(false)
-		} else {
-			oauthAttributes["enforce_signed_request_openid"] = types.BoolValue(*response.Oauth.EnforceSignedRequestOpenid)
-		}
-		var oauthGrantTypesValue types.Set
-		if response.Oauth.GrantTypes == nil {
-			oauthGrantTypesValue, diags = types.SetValue(types.StringType, []attr.Value{})
-			respDiags.Append(diags...)
-		} else {
-			oauthGrantTypesValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.GrantTypes)
-			respDiags.Append(diags...)
-		}
-		oauthAttributes["grant_types"] = oauthGrantTypesValue
-		var oauthLogoutUrisValue types.Set
-		if response.Oauth.LogoutUris == nil {
-			oauthLogoutUrisValue, diags = types.SetValue(types.StringType, []attr.Value{})
-			respDiags.Append(diags...)
-		} else {
-			oauthLogoutUrisValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.LogoutUris)
-			respDiags.Append(diags...)
-		}
-		oauthAttributes["logout_uris"] = oauthLogoutUrisValue
-		var oauthRedirectUrisValue types.Set
-		if response.Oauth.RedirectUris == nil {
-			oauthRedirectUrisValue, diags = types.SetValue(types.StringType, []attr.Value{})
-			respDiags.Append(diags...)
-		} else {
-			oauthRedirectUrisValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.RedirectUris)
-			respDiags.Append(diags...)
-		}
-		oauthAttributes["redirect_uris"] = oauthRedirectUrisValue
-		var oauthScopesValue types.Set
-		if response.Oauth.Scopes == nil {
-			oauthScopesValue, diags = types.SetValue(types.StringType, []attr.Value{})
-			respDiags.Append(diags...)
-		} else {
-			oauthScopesValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.Scopes)
-			respDiags.Append(diags...)
-		}
-		oauthAttributes["scopes"] = oauthScopesValue
-		oauthAttributes["sp_jwks_openid"] = types.StringPointerValue(response.Oauth.SpJwksOpenid)
-		oauthAttributes["sp_jwks_url"] = types.StringPointerValue(response.Oauth.SpjwksUrl)
+	oauthClientSecret := response.Oauth.ClientSecret
+	oauthAttributes["client_secret_hash"] = framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
+	// enforce_signed_request_openid is not returned by the API when false, so assume it is false if nil
+	if response.Oauth.EnforceSignedRequestOpenid == nil {
+		oauthAttributes["enforce_signed_request_openid"] = types.BoolValue(false)
+	} else {
+		oauthAttributes["enforce_signed_request_openid"] = types.BoolValue(*response.Oauth.EnforceSignedRequestOpenid)
 	}
-	oauthValue := types.ObjectNull(oauthAttrTypes)
-	if response.Oauth != nil || (!state.Oauth.IsNull() && !state.Oauth.IsUnknown()) {
-		if response.Oauth == nil {
-			oauthAttributes = make(map[string]attr.Value, len(state.Oauth.Attributes()))
-			for name, value := range state.Oauth.Attributes() {
-				oauthAttributes[name] = value
-			}
-			oauthAttributes["client_secret_hash"] = types.StringNull()
-		}
-		oauthAttributes["client_secret"] = framework.SecretStringPointerToTF(oauthClientSecret, priorClientSecret)
-		oauthValue, diags = types.ObjectValue(oauthAttrTypes, oauthAttributes)
+	var oauthGrantTypesValue types.Set
+	if response.Oauth.GrantTypes == nil {
+		oauthGrantTypesValue, diags = types.SetValue(types.StringType, []attr.Value{})
+		respDiags.Append(diags...)
+	} else {
+		oauthGrantTypesValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.GrantTypes)
 		respDiags.Append(diags...)
 	}
+	oauthAttributes["grant_types"] = oauthGrantTypesValue
+	var oauthLogoutUrisValue types.Set
+	if response.Oauth.LogoutUris == nil {
+		oauthLogoutUrisValue, diags = types.SetValue(types.StringType, []attr.Value{})
+		respDiags.Append(diags...)
+	} else {
+		oauthLogoutUrisValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.LogoutUris)
+		respDiags.Append(diags...)
+	}
+	oauthAttributes["logout_uris"] = oauthLogoutUrisValue
+	var oauthRedirectUrisValue types.Set
+	if response.Oauth.RedirectUris == nil {
+		oauthRedirectUrisValue, diags = types.SetValue(types.StringType, []attr.Value{})
+		respDiags.Append(diags...)
+	} else {
+		oauthRedirectUrisValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.RedirectUris)
+		respDiags.Append(diags...)
+	}
+	oauthAttributes["redirect_uris"] = oauthRedirectUrisValue
+	var oauthScopesValue types.Set
+	if response.Oauth.Scopes == nil {
+		oauthScopesValue, diags = types.SetValue(types.StringType, []attr.Value{})
+		respDiags.Append(diags...)
+	} else {
+		oauthScopesValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.Scopes)
+		respDiags.Append(diags...)
+	}
+	oauthAttributes["scopes"] = oauthScopesValue
+	oauthAttributes["sp_jwks_openid"] = types.StringPointerValue(response.Oauth.SpJwksOpenid)
+	oauthAttributes["sp_jwks_url"] = types.StringPointerValue(response.Oauth.SpjwksUrl)
+	oauthAttributes["client_secret"] = framework.SecretStringPointerToTF(oauthClientSecret, priorClientSecret)
+	oauthValue, diags := types.ObjectValue(oauthAttrTypes, oauthAttributes)
+	respDiags.Append(diags...)
 	state.Oauth = oauthValue
 	return respDiags
 }

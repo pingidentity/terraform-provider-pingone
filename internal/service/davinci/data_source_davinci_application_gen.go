@@ -163,15 +163,12 @@ func (state *davinciApplicationDataSourceModel) readClientResponse(response *pin
 		"value":      types.StringType,
 		"value_hash": types.StringType,
 	}
-	apiKeyValue := types.ObjectNull(apiKeyAttrTypes)
-	if response.ApiKey != nil {
-		apiKeyValue, diags = types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
-			"enabled":    types.BoolValue(response.ApiKey.Enabled),
-			"value":      framework.SecretStringPointerToTF(response.ApiKey.Value, types.StringNull()),
-			"value_hash": framework.StringOkToTF(response.ApiKey.GetValueHashOk()),
-		})
-		respDiags.Append(diags...)
-	}
+	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
+		"enabled":    types.BoolValue(response.ApiKey.Enabled),
+		"value":      framework.SecretStringPointerToTF(response.ApiKey.Value, types.StringNull()),
+		"value_hash": framework.StringOkToTF(response.ApiKey.GetValueHashOk()),
+	})
+	respDiags.Append(diags...)
 	state.ApiKey = apiKeyValue
 	// id
 	state.Id = types.StringValue(response.Id)
@@ -188,10 +185,6 @@ func (state *davinciApplicationDataSourceModel) readClientResponse(response *pin
 		"scopes":                        types.SetType{ElemType: types.StringType},
 		"sp_jwks_openid":                types.StringType,
 		"sp_jwks_url":                   types.StringType,
-	}
-	if response.Oauth == nil {
-		state.Oauth = types.ObjectNull(oauthAttrTypes)
-		return respDiags
 	}
 	oauthGrantTypesValue, diags := types.SetValueFrom(context.Background(), types.StringType, response.Oauth.GrantTypes)
 	respDiags.Append(diags...)

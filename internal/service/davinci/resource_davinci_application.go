@@ -86,12 +86,12 @@ func (model *davinciApplicationResourceModel) buildClientStructPutAfterCreate(cr
 	result := &pingone.DaVinciApplicationReplaceRequest{}
 	var respDiags diag.Diagnostics
 	// First copy over values from the create response. Credentials are deliberately excluded.
-	if createResponse != nil && createResponse.ApiKey != nil {
+	if createResponse != nil {
 		result.ApiKey = &pingone.DaVinciApplicationReplaceRequestApiKey{
 			Enabled: &createResponse.ApiKey.Enabled,
 		}
 	}
-	if createResponse != nil && createResponse.Oauth != nil {
+	if createResponse != nil {
 		result.Oauth = &pingone.DaVinciApplicationReplaceRequestOAuth{}
 		var grantTypes []pingone.DaVinciApplicationReplaceRequestOAuthGrantType
 		for _, grantType := range createResponse.Oauth.GrantTypes {

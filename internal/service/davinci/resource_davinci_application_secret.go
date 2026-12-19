@@ -181,20 +181,13 @@ func (state *davinciApplicationSecretResourceModel) readClientResponse(response 
 		"client_secret":      types.StringType,
 		"client_secret_hash": types.StringType,
 	}
-	var clientSecret *string
-	clientSecretHash := types.StringNull()
-	if response.Oauth != nil {
-		clientSecret = response.Oauth.ClientSecret
-		clientSecretHash = framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
-	}
-	oauthValue := types.ObjectNull(oauthAttrTypes)
-	if response.Oauth != nil || (!state.Oauth.IsNull() && !state.Oauth.IsUnknown()) {
-		oauthValue, diags = types.ObjectValue(oauthAttrTypes, map[string]attr.Value{
-			"client_secret":      framework.SecretStringPointerToTF(clientSecret, priorClientSecret),
-			"client_secret_hash": clientSecretHash,
-		})
-		respDiags.Append(diags...)
-	}
+	clientSecret := response.Oauth.ClientSecret
+	clientSecretHash := framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
+	oauthValue, diags := types.ObjectValue(oauthAttrTypes, map[string]attr.Value{
+		"client_secret":      framework.SecretStringPointerToTF(clientSecret, priorClientSecret),
+		"client_secret_hash": clientSecretHash,
+	})
+	respDiags.Append(diags...)
 	state.Oauth = oauthValue
 	return respDiags
 }

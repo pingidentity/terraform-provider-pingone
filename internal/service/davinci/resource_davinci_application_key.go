@@ -190,25 +190,12 @@ func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pi
 		"value":      types.StringNull(),
 		"value_hash": types.StringNull(),
 	}
-	var apiKeyCredential *string
-	if response.ApiKey != nil {
-		apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
-		apiKeyAttributes["value_hash"] = framework.StringOkToTF(response.ApiKey.GetValueHashOk())
-		apiKeyCredential = response.ApiKey.Value
-	}
-	apiKeyValue := types.ObjectNull(apiKeyAttrTypes)
-	if response.ApiKey != nil || (!state.ApiKey.IsNull() && !state.ApiKey.IsUnknown()) {
-		if response.ApiKey == nil {
-			apiKeyAttributes = make(map[string]attr.Value, len(state.ApiKey.Attributes()))
-			for name, value := range state.ApiKey.Attributes() {
-				apiKeyAttributes[name] = value
-			}
-			apiKeyAttributes["value_hash"] = types.StringNull()
-		}
-		apiKeyAttributes["value"] = framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey)
-		apiKeyValue, diags = types.ObjectValue(apiKeyAttrTypes, apiKeyAttributes)
-		respDiags.Append(diags...)
-	}
+	apiKeyCredential := response.ApiKey.Value
+	apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
+	apiKeyAttributes["value_hash"] = framework.StringOkToTF(response.ApiKey.GetValueHashOk())
+	apiKeyAttributes["value"] = framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey)
+	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, apiKeyAttributes)
+	respDiags.Append(diags...)
 	state.ApiKey = apiKeyValue
 	// davinci_application_id
 	state.DavinciApplicationId = types.StringValue(response.Id)

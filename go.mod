@@ -26,7 +26,7 @@ require (
 	github.com/hashicorp/terraform-plugin-sdk/v2 v2.41.1
 	github.com/hashicorp/terraform-plugin-testing v1.16.0
 	github.com/mitchellh/mapstructure v1.5.0
-	github.com/pingidentity/pingone-go-client v0.14.2
+	github.com/pingidentity/pingone-go-client v0.14.3
 	github.com/pingidentity/pingone-go-sdk-legacy v0.18.0
 	github.com/pingidentity/pingone-go-sdk-legacy/authorize v0.10.0
 	github.com/pingidentity/pingone-go-sdk-legacy/credentials v0.15.0
