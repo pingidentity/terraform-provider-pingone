@@ -37,6 +37,96 @@ func TestStringToTF_Success(t *testing.T) {
 
 }
 
+func TestSecretStringPointerToTF_Success(t *testing.T) {
+	clearSecret := "clear-secret"
+	emptySecret := ""
+	singleAsterisk := "*"
+	maskedSecret := "*****"
+	mixedSecret := "abc*def"
+
+	testCases := []struct {
+		name     string
+		response *string
+		prior    basetypes.StringValue
+		expected basetypes.StringValue
+	}{
+		{
+			name:     "clear-response-without-prior",
+			response: &clearSecret,
+			prior:    types.StringNull(),
+			expected: types.StringValue(clearSecret),
+		},
+		{
+			name:     "clear-response-overrides-prior",
+			response: &clearSecret,
+			prior:    types.StringValue("prior-secret"),
+			expected: types.StringValue(clearSecret),
+		},
+		{
+			name:     "omitted-response-retains-prior",
+			response: nil,
+			prior:    types.StringValue("prior-secret"),
+			expected: types.StringValue("prior-secret"),
+		},
+		{
+			name:     "single-asterisk-response-retains-prior",
+			response: &singleAsterisk,
+			prior:    types.StringValue("prior-secret"),
+			expected: types.StringValue("prior-secret"),
+		},
+		{
+			name:     "masked-response-retains-prior",
+			response: &maskedSecret,
+			prior:    types.StringValue("prior-secret"),
+			expected: types.StringValue("prior-secret"),
+		},
+		{
+			name:     "empty-response-retains-prior",
+			response: &emptySecret,
+			prior:    types.StringValue("prior-secret"),
+			expected: types.StringValue("prior-secret"),
+		},
+		{
+			name:     "embedded-asterisk-is-clear-value",
+			response: &mixedSecret,
+			prior:    types.StringValue("prior-secret"),
+			expected: types.StringValue(mixedSecret),
+		},
+		{
+			name:     "omitted-response-with-null-prior",
+			response: nil,
+			prior:    types.StringNull(),
+			expected: types.StringNull(),
+		},
+		{
+			name:     "masked-response-with-unknown-prior",
+			response: &maskedSecret,
+			prior:    types.StringUnknown(),
+			expected: types.StringNull(),
+		},
+		{
+			name:     "omitted-response-with-empty-prior",
+			response: nil,
+			prior:    types.StringValue(""),
+			expected: types.StringNull(),
+		},
+		{
+			name:     "omitted-response-with-masked-prior",
+			response: nil,
+			prior:    types.StringValue("********"),
+			expected: types.StringNull(),
+		},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.name, func(t *testing.T) {
+			if got := SecretStringPointerToTF(test.response, test.prior); !test.expected.Equal(got) {
+				t.Fatalf("Expected: %s\ngot: %s", test.expected, got)
+			}
+		})
+	}
+}
+
 func TestStringSliceToTF_Success(t *testing.T) {
 
 	testCases := []struct {

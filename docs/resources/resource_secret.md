@@ -55,7 +55,8 @@ resource "pingone_resource_secret" "foo" {
 
 ### Read-Only
 
-- `secret` (String, Sensitive) An auto-generated resource client secret. Possible characters are `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`. The secret has a minimum length of 64 characters per SHA-512 requirements when using the HS512 algorithm to sign ID tokens using the secret as the key..
+- `secret` (String, Sensitive) An auto-generated resource client secret. Possible characters are `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`. The secret has a minimum length of 64 characters per SHA-512 requirements when using the HS512 algorithm to sign ID tokens using the secret as the key. If the API omits or obfuscates the clear value, the planned secret is retained.
+- `secret_hash` (String) A SHA-256 hash of the resource secret in "sha256:<hash>" format.
 
 <a id="nestedatt--previous"></a>
 ### Nested Schema for `previous`
@@ -67,7 +68,8 @@ Optional:
 Read-Only:
 
 - `last_used` (String) A timestamp that specifies when the previous secret was last used.
-- `secret` (String, Sensitive) A string that specifies the previous resource secret. This property is returned in the response if the previous secret is not expired.
+- `secret` (String, Sensitive) A string that specifies the previous resource secret. This property is returned in the response if the previous secret is not expired. If the API omits or obfuscates the clear value, the planned secret is retained.
+- `secret_hash` (String) A SHA-256 hash of the previous resource secret in "sha256:<hash>" format.
 
 ## Import
 

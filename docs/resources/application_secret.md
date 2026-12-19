@@ -67,7 +67,8 @@ resource "pingone_application_secret" "foo" {
 
 ### Read-Only
 
-- `secret` (String, Sensitive) The application secret used to authenticate to the authorization server.
+- `secret` (String, Sensitive) The application secret used to authenticate to the authorization server. If the API omits or obfuscates the clear value, the planned secret is retained.
+- `secret_hash` (String) A SHA-256 hash of the application secret in "sha256:<hash>" format.
 
 <a id="nestedatt--previous"></a>
 ### Nested Schema for `previous`
@@ -79,7 +80,8 @@ Optional:
 Read-Only:
 
 - `last_used` (String) A timestamp that specifies when the previous secret was last used.
-- `secret` (String, Sensitive) A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired.
+- `secret` (String, Sensitive) A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired. If the API omits or obfuscates the clear value, the planned secret is retained.
+- `secret_hash` (String) A SHA-256 hash of the previous application secret in "sha256:<hash>" format.
 
 ## Import
 

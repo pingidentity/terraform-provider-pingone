@@ -96,6 +96,13 @@ func (r *davinciApplicationKeyResource) Schema(ctx context.Context, req resource
 							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
+					"value_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
+						Computed:    true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
 				},
 				Computed: true,
 				PlanModifiers: []planmodifier.Object{
@@ -170,16 +177,18 @@ func (r *davinciApplicationKeyResource) ModifyPlan(ctx context.Context, req reso
 	}
 }
 
-func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse) diag.Diagnostics {
+func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse, priorApiKey types.String) diag.Diagnostics {
 	var respDiags, diags diag.Diagnostics
 	// api_key
 	apiKeyAttrTypes := map[string]attr.Type{
-		"enabled": types.BoolType,
-		"value":   types.StringType,
+		"enabled":    types.BoolType,
+		"value":      types.StringType,
+		"value_hash": types.StringType,
 	}
 	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
-		"enabled": types.BoolValue(response.ApiKey.Enabled),
-		"value":   types.StringValue(response.ApiKey.Value),
+		"enabled":    types.BoolValue(response.ApiKey.Enabled),
+		"value":      framework.SecretStringPointerToTF(response.ApiKey.Value, priorApiKey),
+		"value_hash": framework.StringOkToTF(response.ApiKey.GetValueHashOk()),
 	})
 	respDiags.Append(diags...)
 	state.ApiKey = apiKeyValue
@@ -235,8 +244,8 @@ func (r *davinciApplicationKeyResource) Create(ctx context.Context, req resource
 		return
 	}
 
-	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	// Read response into the model. Rotation must not fall back to a prior key from the replacement plan.
+	resp.Diagnostics.Append(data.readClientResponse(responseData, types.StringNull())...)
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -298,7 +307,7 @@ func (r *davinciApplicationKeyResource) Read(ctx context.Context, req resource.R
 	}
 
 	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	resp.Diagnostics.Append(data.readClientResponse(responseData, davinciApplicationStringAttribute(data.ApiKey, "value"))...)
 
 	if resp.Diagnostics.HasError() {
 		return

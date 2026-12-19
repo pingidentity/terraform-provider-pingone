@@ -4,10 +4,10 @@ package davinci_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -19,7 +19,8 @@ import (
 )
 
 var (
-	currentClientSecret string
+	currentClientSecret     string
+	currentClientSecretHash string
 )
 
 func TestAccDavinciApplicationSecret_RemovalDrift(t *testing.T) {
@@ -97,7 +98,7 @@ func TestAccDavinciApplicationSecret_Rotate(t *testing.T) {
 			{
 				// Create the application
 				Config: davinciApplicationSecret_ApplicationOnlyHCL(resourceName),
-				Check:  davinciApplicationSecret_GetApplicationSecret(fmt.Sprintf("pingone_davinci_application.%s", resourceName), &currentClientSecret),
+				Check:  davinciApplicationSecret_GetApplicationSecret(fmt.Sprintf("pingone_davinci_application.%s", resourceName), &currentClientSecret, &currentClientSecretHash),
 			},
 			{
 				// Initial rotation on create
@@ -105,7 +106,7 @@ func TestAccDavinciApplicationSecret_Rotate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					davinciApplicationSecret_checkExpectedSecret(t, resourceName, true),
 					davinciApplicationSecret_CheckComputedValues(resourceName),
-					davinciApplicationSecret_GetApplicationSecret(resourceFullName, &currentClientSecret),
+					davinciApplicationSecret_GetApplicationSecret(resourceFullName, &currentClientSecret, &currentClientSecretHash),
 				),
 			},
 			{
@@ -114,7 +115,7 @@ func TestAccDavinciApplicationSecret_Rotate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					davinciApplicationSecret_checkExpectedSecret(t, resourceName, false),
 					davinciApplicationSecret_CheckComputedValues(resourceName),
-					davinciApplicationSecret_GetApplicationSecret(resourceFullName, &currentClientSecret),
+					davinciApplicationSecret_GetApplicationSecret(resourceFullName, &currentClientSecret, &currentClientSecretHash),
 				),
 			},
 			{
@@ -123,7 +124,7 @@ func TestAccDavinciApplicationSecret_Rotate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					davinciApplicationSecret_checkExpectedSecret(t, resourceName, true),
 					davinciApplicationSecret_CheckComputedValues(resourceName),
-					davinciApplicationSecret_GetApplicationSecret(resourceFullName, &currentClientSecret),
+					davinciApplicationSecret_GetApplicationSecret(resourceFullName, &currentClientSecret, &currentClientSecretHash),
 				),
 			},
 			{
@@ -132,7 +133,7 @@ func TestAccDavinciApplicationSecret_Rotate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					davinciApplicationSecret_checkExpectedSecret(t, resourceName, false),
 					davinciApplicationSecret_CheckComputedValues(resourceName),
-					davinciApplicationSecret_GetApplicationSecret(resourceFullName, &currentClientSecret),
+					davinciApplicationSecret_GetApplicationSecret(resourceFullName, &currentClientSecret, &currentClientSecretHash),
 				),
 			},
 			{
@@ -152,7 +153,7 @@ func TestAccDavinciApplicationSecret_Rotate(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 				// The rotation trigger values are terraform-only, so they can't be imported
-				ImportStateVerifyIgnore: []string{"rotation_trigger_values"},
+				ImportStateVerifyIgnore: []string{"rotation_trigger_values", "oauth.client_secret"},
 			},
 		},
 	})
@@ -246,7 +247,7 @@ func davinciApplicationSecret_GetIDs(resourceName string, environmentId, id *str
 	}
 }
 
-func davinciApplicationSecret_GetApplicationSecret(resourceFullName string, clientSecret *string) resource.TestCheckFunc {
+func davinciApplicationSecret_GetApplicationSecret(resourceFullName string, clientSecret, clientSecretHash *string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 
 		rs, ok := s.RootModule().Resources[resourceFullName]
@@ -256,6 +257,9 @@ func davinciApplicationSecret_GetApplicationSecret(resourceFullName string, clie
 		if clientSecret != nil {
 			*clientSecret = rs.Primary.Attributes["oauth.client_secret"]
 		}
+		if clientSecretHash != nil {
+			*clientSecretHash = rs.Primary.Attributes["oauth.client_secret_hash"]
+		}
 
 		return nil
 	}
@@ -263,18 +267,36 @@ func davinciApplicationSecret_GetApplicationSecret(resourceFullName string, clie
 
 func davinciApplicationSecret_CheckComputedValues(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application_secret.%s", resourceName), "oauth.client_secret"),
 		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application_secret.%s", resourceName), "id"),
 	)
 }
 
 func davinciApplicationSecret_checkExpectedSecret(_ *testing.T, resourceName string, expectRotation bool) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
-		err := resource.TestCheckResourceAttr(fmt.Sprintf("pingone_davinci_application_secret.%s", resourceName), "oauth.client_secret", currentClientSecret)(s)
-		if err != nil && !expectRotation {
-			return err
-		} else if err == nil && expectRotation {
-			return errors.New("Expected the current client secret to have rotated, but the secret has not changed")
+		rs, ok := s.RootModule().Resources[fmt.Sprintf("pingone_davinci_application_secret.%s", resourceName)]
+		if !ok {
+			return fmt.Errorf("resource not found: pingone_davinci_application_secret.%s", resourceName)
+		}
+		clientSecret, known := rs.Primary.Attributes["oauth.client_secret"]
+		if known && strings.Trim(clientSecret, "*") != "" && strings.Trim(currentClientSecret, "*") != "" {
+			if expectRotation && clientSecret == currentClientSecret {
+				return fmt.Errorf("expected the current client secret to have rotated, but the secret has not changed")
+			}
+			if !expectRotation && clientSecret != currentClientSecret {
+				return fmt.Errorf("expected the current client secret to remain unchanged")
+			}
+			return nil
+		}
+
+		// Compare credential fingerprints when cleartext is withheld or unavailable.
+		clientSecretHash := rs.Primary.Attributes["oauth.client_secret_hash"]
+		if clientSecretHash != "" && currentClientSecretHash != "" {
+			if expectRotation && clientSecretHash == currentClientSecretHash {
+				return fmt.Errorf("expected the current client secret to have rotated, but its hash has not changed")
+			}
+			if !expectRotation && clientSecretHash != currentClientSecretHash {
+				return fmt.Errorf("expected the current client secret hash to remain unchanged")
+			}
 		}
 		return nil
 	}

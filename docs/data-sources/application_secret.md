@@ -29,7 +29,8 @@ data "pingone_application_secret" "my_awesome_oidc_application" {
 ### Read-Only
 
 - `previous` (Attributes) An object that specifies the previous secret, when it expires, and when it was last used. (see [below for nested schema](#nestedatt--previous))
-- `secret` (String, Sensitive) The application secret ID used to authenticate to the authorization server. The secret has a minimum length of 64 characters per SHA-512 requirements when using the HS512 algorithm to sign ID tokens using the secret as the key.
+- `secret` (String, Sensitive) The application secret ID used to authenticate to the authorization server. The secret has a minimum length of 64 characters per SHA-512 requirements when using the HS512 algorithm to sign ID tokens using the secret as the key. This attribute is null when the API omits or obfuscates the clear value.
+- `secret_hash` (String) A SHA-256 hash of the application secret in "sha256:<hash>" format.
 
 <a id="nestedatt--previous"></a>
 ### Nested Schema for `previous`
@@ -38,4 +39,5 @@ Read-Only:
 
 - `expires_at` (String) A timestamp that specifies how long this secret is saved (and can be used) before it expires. Supported time range is 1 minute to 30 days.
 - `last_used` (String) A timestamp that specifies when the previous secret was last used.
-- `secret` (String, Sensitive) A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired.
+- `secret` (String, Sensitive) A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired. This attribute is null when the API omits or obfuscates the clear value.
+- `secret_hash` (String) A SHA-256 hash of the previous application secret in "sha256:<hash>" format.

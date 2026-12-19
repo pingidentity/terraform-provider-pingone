@@ -1,0 +1,35 @@
+```release-note:enhancement
+resource/pingone_davinci_application: Added computed `api_key.value_hash` and `oauth.client_secret_hash` attributes. Handle omitted or asterisk-obfuscated clear values while preserving clear creation responses and usable plan/state credentials during create, refresh, and update.
+```
+
+```release-note:enhancement
+resource/pingone_davinci_application_secret: Added computed `oauth.client_secret_hash`. Handle omitted or asterisk-obfuscated clear values, preserving usable known clear values during refresh and returning null when a new rotated secret is withheld.
+```
+
+```release-note:enhancement
+resource/pingone_davinci_application_key: Added computed `api_key.value_hash`. Handle omitted or asterisk-obfuscated clear values, preserving usable known clear values during refresh and returning null when a new rotated key is withheld.
+```
+
+```release-note:enhancement
+data-source/pingone_davinci_application: Added computed `api_key.value_hash` and `oauth.client_secret_hash` attributes. Return null clear values when clear credentials are omitted or asterisk-obfuscated.
+```
+
+```release-note:enhancement
+data-source/pingone_davinci_applications: Added computed `api_key.value_hash` and `oauth.client_secret_hash` attributes for each application. Return null clear values when clear credentials are omitted or asterisk-obfuscated.
+```
+
+```release-note:enhancement
+resource/pingone_application_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Preserve cleartext returned by initial rotation and usable prior values during later omitted or asterisk-obfuscated responses.
+```
+
+```release-note:enhancement
+data-source/pingone_application_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Return null current and previous clear secrets when values are omitted or asterisk-obfuscated.
+```
+
+```release-note:enhancement
+resource/pingone_resource_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Preserve cleartext returned by initial rotation and usable prior values during later omitted or asterisk-obfuscated responses.
+```
+
+```release-note:enhancement
+data-source/pingone_resource_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Return null current and previous clear secrets when values are omitted or asterisk-obfuscated.
+```

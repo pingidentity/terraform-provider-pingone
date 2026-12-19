@@ -6,9 +6,11 @@ package davinci_test
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest"
 	"github.com/pingidentity/terraform-provider-pingone/internal/verify"
 )
@@ -168,14 +170,35 @@ data "pingone_davinci_application" "%[2]s" {
 `, acctest.DaVinciSandboxEnvironment(withBootstrapConfig), resourceName)
 }
 
+func davinciApplicationSecretValueCheck(resourceName, secretAttribute, hashAttribute string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[fmt.Sprintf("data.pingone_davinci_application.%s", resourceName)]
+		if !ok {
+			return fmt.Errorf("data source not found: pingone_davinci_application.%s", resourceName)
+		}
+
+		if value, ok := rs.Primary.Attributes[secretAttribute]; ok && value != "" && strings.Trim(value, "*") != "" {
+			return nil // pre-masking behavior: a usable cleartext value is acceptable.
+		}
+		hash := rs.Primary.Attributes[hashAttribute]
+		if hash == "" {
+			return fmt.Errorf("expected either usable cleartext at %q or a hash at %q", secretAttribute, hashAttribute)
+		}
+		if !regexp.MustCompile(`^sha256:[a-f0-9]{64}$`).MatchString(hash) {
+			return fmt.Errorf("invalid credential fingerprint at %q: %s", hashAttribute, hash)
+		}
+		return nil
+	}
+}
+
 // Validate any computed values when applying complete HCL
 func davinciApplicationDataSource_CheckComputedValuesComplete(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
 		resource.TestCheckResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "api_key.enabled", "false"),
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "api_key.value"),
+		davinciApplicationSecretValueCheck(resourceName, "api_key.value", "api_key.value_hash"),
 		resource.TestMatchResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "id", verify.P1DVResourceIDRegexp),
 		resource.TestCheckResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "name", resourceName),
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "oauth.client_secret"),
+		davinciApplicationSecretValueCheck(resourceName, "oauth.client_secret", "oauth.client_secret_hash"),
 		resource.TestCheckResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "oauth.enforce_signed_request_openid", "true"),
 		resource.TestCheckResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "oauth.grant_types.#", "3"),
 		resource.TestCheckTypeSetElemAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "oauth.grant_types.*", "clientCredentials"),
@@ -198,10 +221,10 @@ func davinciApplicationDataSource_CheckComputedValuesComplete(resourceName strin
 func davinciApplicationDataSource_CheckComputedValuesBootstrapApplication(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
 		resource.TestCheckResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "api_key.enabled", "true"),
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "api_key.value"),
+		davinciApplicationSecretValueCheck(resourceName, "api_key.value", "api_key.value_hash"),
 		resource.TestMatchResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "id", verify.P1DVResourceIDRegexp),
 		resource.TestCheckResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "name", "PingOne SSO Connection"),
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "oauth.client_secret"),
+		davinciApplicationSecretValueCheck(resourceName, "oauth.client_secret", "oauth.client_secret_hash"),
 		resource.TestCheckNoResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "oauth.enforce_signed_request_openid"),
 		resource.TestCheckResourceAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "oauth.grant_types.#", "1"),
 		resource.TestCheckTypeSetElemAttr(fmt.Sprintf("data.pingone_davinci_application.%s", resourceName), "oauth.grant_types.*", "authorizationCode"),

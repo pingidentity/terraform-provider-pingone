@@ -63,6 +63,7 @@ resource "pingone_davinci_application_secret" "application_secret_rotate" {
 Read-Only:
 
 - `client_secret` (String, Sensitive)
+- `client_secret_hash` (String) A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.
 
 ## Import
 

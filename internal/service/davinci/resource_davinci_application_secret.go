@@ -116,6 +116,13 @@ func (r *davinciApplicationSecretResource) Schema(ctx context.Context, req resou
 							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
+					"client_secret_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
+						Computed:    true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
 				},
 				Computed: true,
 				PlanModifiers: []planmodifier.Object{
@@ -163,7 +170,7 @@ func (r *davinciApplicationSecretResource) ModifyPlan(ctx context.Context, req r
 	}
 }
 
-func (state *davinciApplicationSecretResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse) diag.Diagnostics {
+func (state *davinciApplicationSecretResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse, priorClientSecret types.String) diag.Diagnostics {
 	var respDiags, diags diag.Diagnostics
 	// davinci_application_id
 	state.DavinciApplicationId = types.StringValue(response.Id)
@@ -171,10 +178,14 @@ func (state *davinciApplicationSecretResourceModel) readClientResponse(response 
 	state.Id = types.StringValue(response.Id)
 	// oauth
 	oauthAttrTypes := map[string]attr.Type{
-		"client_secret": types.StringType,
+		"client_secret":      types.StringType,
+		"client_secret_hash": types.StringType,
 	}
+	clientSecret := response.Oauth.ClientSecret
+	clientSecretHash := framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
 	oauthValue, diags := types.ObjectValue(oauthAttrTypes, map[string]attr.Value{
-		"client_secret": types.StringValue(response.Oauth.ClientSecret),
+		"client_secret":      framework.SecretStringPointerToTF(clientSecret, priorClientSecret),
+		"client_secret_hash": clientSecretHash,
 	})
 	respDiags.Append(diags...)
 	state.Oauth = oauthValue
@@ -226,8 +237,8 @@ func (r *davinciApplicationSecretResource) Create(ctx context.Context, req resou
 		return
 	}
 
-	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	// Read response into the model. Rotation must not fall back to a prior secret from the replacement plan.
+	resp.Diagnostics.Append(data.readClientResponse(responseData, types.StringNull())...)
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -289,7 +300,7 @@ func (r *davinciApplicationSecretResource) Read(ctx context.Context, req resourc
 	}
 
 	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	resp.Diagnostics.Append(data.readClientResponse(responseData, davinciApplicationStringAttribute(data.Oauth, "client_secret"))...)
 
 	if resp.Diagnostics.HasError() {
 		return
