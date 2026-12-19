@@ -212,6 +212,59 @@ func TestAccApplicationSecret_Rotation(t *testing.T) {
 	})
 }
 
+func TestAccApplicationSecret_PreviousExpiryUpdate(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_application_secret.%s", resourceName)
+	timeOffsetFullName := fmt.Sprintf("time_offset.%s", resourceName)
+
+	name := resourceName
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			// acctest.PreCheckNoBeta(t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"time": {
+				VersionConstraint: "0.11.1",
+				Source:            "hashicorp/time",
+			},
+		},
+		CheckDestroy: sso.ApplicationSecret_CheckDestroy,
+		ErrorCheck:   acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccApplicationSecretConfig_Full(resourceName, name),
+				Check:  secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+			},
+			{
+				Config: testAccApplicationSecretConfig_PreviousExpiry(resourceName, name, 10),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(resourceFullName, "previous.expires_at", timeOffsetFullName, "rfc3339"),
+					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+				),
+			},
+			{
+				Config: testAccApplicationSecretConfig_PreviousExpiry(resourceName, name, 20),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(resourceFullName, "previous.expires_at", timeOffsetFullName, "rfc3339"),
+					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+				),
+			},
+			{
+				Config:   testAccApplicationSecretConfig_PreviousExpiry(resourceName, name, 20),
+				PlanOnly: true,
+			},
+		},
+	})
+}
+
 func TestAccApplicationSecret_ReplaceTriggers(t *testing.T) {
 	t.Parallel()
 
@@ -417,6 +470,38 @@ resource "pingone_application_secret" "%[2]s" {
     expires_at = time_offset.%[2]s.rfc3339
   }
 }`, acctest.GenericSandboxEnvironment(), resourceName, name)
+}
+
+func testAccApplicationSecretConfig_PreviousExpiry(resourceName, name string, offsetMinutes int) string {
+	return fmt.Sprintf(`
+		%[1]s
+
+resource "pingone_application" "%[2]s" {
+  environment_id = data.pingone_environment.general_test.id
+  name           = "%[3]s"
+  enabled        = true
+
+  oidc_options = {
+    type                       = "WEB_APP"
+    grant_types                = ["AUTHORIZATION_CODE"]
+    response_types             = ["CODE"]
+    token_endpoint_auth_method = "CLIENT_SECRET_BASIC"
+    redirect_uris              = ["https://www.pingidentity.com"]
+  }
+}
+
+resource "time_offset" "%[2]s" {
+  offset_minutes = %[4]d
+}
+
+resource "pingone_application_secret" "%[2]s" {
+  environment_id = data.pingone_environment.general_test.id
+  application_id = pingone_application.%[2]s.id
+
+  previous = {
+    expires_at = time_offset.%[2]s.rfc3339
+  }
+}`, acctest.GenericSandboxEnvironment(), resourceName, name, offsetMinutes)
 }
 
 func testAccApplicationSecretConfig_ReplaceTriggerA1(resourceName, name string) string {

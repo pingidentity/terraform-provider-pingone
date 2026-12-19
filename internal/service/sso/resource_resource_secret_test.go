@@ -210,6 +210,59 @@ func TestAccResourceSecret_Rotation(t *testing.T) {
 	})
 }
 
+func TestAccResourceSecret_PreviousExpiryUpdate(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_resource_secret.%s", resourceName)
+	timeOffsetFullName := fmt.Sprintf("time_offset.%s", resourceName)
+
+	name := resourceName
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			acctest.PreCheckNoBeta(t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"time": {
+				VersionConstraint: "0.11.1",
+				Source:            "hashicorp/time",
+			},
+		},
+		CheckDestroy: sso.ResourceSecret_CheckDestroy,
+		ErrorCheck:   acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccResourceSecretConfig_Full(resourceName, name),
+				Check:  secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+			},
+			{
+				Config: testAccResourceSecretConfig_PreviousExpiry(resourceName, name, 10),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(resourceFullName, "previous.expires_at", timeOffsetFullName, "rfc3339"),
+					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+				),
+			},
+			{
+				Config: testAccResourceSecretConfig_PreviousExpiry(resourceName, name, 20),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(resourceFullName, "previous.expires_at", timeOffsetFullName, "rfc3339"),
+					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+				),
+			},
+			{
+				Config:   testAccResourceSecretConfig_PreviousExpiry(resourceName, name, 20),
+				PlanOnly: true,
+			},
+		},
+	})
+}
+
 func TestAccResourceSecret_ReplaceTriggers(t *testing.T) {
 	t.Parallel()
 
@@ -383,6 +436,30 @@ resource "pingone_resource_secret" "%[2]s" {
     expires_at = time_offset.%[2]s.rfc3339
   }
 }`, acctest.GenericSandboxEnvironment(), resourceName, name)
+}
+
+func testAccResourceSecretConfig_PreviousExpiry(resourceName, name string, offsetMinutes int) string {
+	return fmt.Sprintf(`
+		%[1]s
+
+resource "pingone_resource" "%[2]s" {
+  environment_id = data.pingone_environment.general_test.id
+
+  name = "%[3]s"
+}
+
+resource "time_offset" "%[2]s" {
+  offset_minutes = %[4]d
+}
+
+resource "pingone_resource_secret" "%[2]s" {
+  environment_id = data.pingone_environment.general_test.id
+  resource_id    = pingone_resource.%[2]s.id
+
+  previous = {
+    expires_at = time_offset.%[2]s.rfc3339
+  }
+}`, acctest.GenericSandboxEnvironment(), resourceName, name, offsetMinutes)
 }
 
 func testAccResourceSecretConfig_ReplaceTriggerA1(resourceName, name string) string {
