@@ -195,29 +195,26 @@ func (state *davinciApplicationsDataSourceModel) readClientResponse(response *pi
 			"value_hash": framework.StringOkToTF(davinciApplicationsResponseValue.ApiKey.GetValueHashOk()),
 		})
 		respDiags.Append(diags...)
-		davinciApplicationsOauthValue := types.ObjectNull(davinciApplicationsOauthAttrTypes)
-		{
-			davinciApplicationsOauthGrantTypesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.GrantTypes)
-			respDiags.Append(diags...)
-			davinciApplicationsOauthLogoutUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.LogoutUris)
-			respDiags.Append(diags...)
-			davinciApplicationsOauthRedirectUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.RedirectUris)
-			respDiags.Append(diags...)
-			davinciApplicationsOauthScopesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.Scopes)
-			respDiags.Append(diags...)
-			davinciApplicationsOauthValue, diags = types.ObjectValue(davinciApplicationsOauthAttrTypes, map[string]attr.Value{
-				"client_secret":                 framework.SecretStringPointerToTF(davinciApplicationsResponseValue.Oauth.ClientSecret, types.StringNull()),
-				"client_secret_hash":            framework.StringOkToTF(davinciApplicationsResponseValue.Oauth.GetClientSecretHashOk()),
-				"enforce_signed_request_openid": types.BoolPointerValue(davinciApplicationsResponseValue.Oauth.EnforceSignedRequestOpenid),
-				"grant_types":                   davinciApplicationsOauthGrantTypesValue,
-				"logout_uris":                   davinciApplicationsOauthLogoutUrisValue,
-				"redirect_uris":                 davinciApplicationsOauthRedirectUrisValue,
-				"scopes":                        davinciApplicationsOauthScopesValue,
-				"sp_jwks_openid":                types.StringPointerValue(davinciApplicationsResponseValue.Oauth.SpJwksOpenid),
-				"sp_jwks_url":                   types.StringPointerValue(davinciApplicationsResponseValue.Oauth.SpjwksUrl),
-			})
-			respDiags.Append(diags...)
-		}
+		davinciApplicationsOauthGrantTypesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.GrantTypes)
+		respDiags.Append(diags...)
+		davinciApplicationsOauthLogoutUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.LogoutUris)
+		respDiags.Append(diags...)
+		davinciApplicationsOauthRedirectUrisValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.RedirectUris)
+		respDiags.Append(diags...)
+		davinciApplicationsOauthScopesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.Scopes)
+		respDiags.Append(diags...)
+		davinciApplicationsOauthValue, diags := types.ObjectValue(davinciApplicationsOauthAttrTypes, map[string]attr.Value{
+			"client_secret":                 framework.SecretStringPointerToTF(davinciApplicationsResponseValue.Oauth.ClientSecret, types.StringNull()),
+			"client_secret_hash":            framework.StringOkToTF(davinciApplicationsResponseValue.Oauth.GetClientSecretHashOk()),
+			"enforce_signed_request_openid": types.BoolPointerValue(davinciApplicationsResponseValue.Oauth.EnforceSignedRequestOpenid),
+			"grant_types":                   davinciApplicationsOauthGrantTypesValue,
+			"logout_uris":                   davinciApplicationsOauthLogoutUrisValue,
+			"redirect_uris":                 davinciApplicationsOauthRedirectUrisValue,
+			"scopes":                        davinciApplicationsOauthScopesValue,
+			"sp_jwks_openid":                types.StringPointerValue(davinciApplicationsResponseValue.Oauth.SpJwksOpenid),
+			"sp_jwks_url":                   types.StringPointerValue(davinciApplicationsResponseValue.Oauth.SpjwksUrl),
+		})
+		respDiags.Append(diags...)
 		davinciApplicationsValue, diags := types.ObjectValue(davinciApplicationsAttrTypes, map[string]attr.Value{
 			"api_key": davinciApplicationsApiKeyValue,
 			"id":      types.StringValue(davinciApplicationsResponseValue.Id),

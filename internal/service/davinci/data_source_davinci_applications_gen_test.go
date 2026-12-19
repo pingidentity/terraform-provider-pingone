@@ -104,10 +104,20 @@ func davinciApplicationsDataSource_CheckComputedValuesComplete(resourceName stri
 	return resource.ComposeTestCheckFunc(
 		resource.TestCheckResourceAttrSet(fmt.Sprintf("data.pingone_davinci_applications.%s", resourceName), "id"),
 		resource.TestCheckTypeSetElemNestedAttrs(fmt.Sprintf("data.pingone_davinci_applications.%s", resourceName), "davinci_applications.*", map[string]string{
-			"name": fmt.Sprintf("%s-simple", resourceName),
+			"api_key.enabled":     "true",
+			"name":                fmt.Sprintf("%s-simple", resourceName),
+			"oauth.grant_types.#": "1",
+			"oauth.scopes.#":      "2",
 		}),
 		resource.TestCheckTypeSetElemNestedAttrs(fmt.Sprintf("data.pingone_davinci_applications.%s", resourceName), "davinci_applications.*", map[string]string{
-			"name": fmt.Sprintf("%s-full", resourceName),
+			"api_key.enabled":                     "false",
+			"name":                                fmt.Sprintf("%s-full", resourceName),
+			"oauth.enforce_signed_request_openid": "true",
+			"oauth.grant_types.#":                 "3",
+			"oauth.logout_uris.#":                 "1",
+			"oauth.redirect_uris.#":               "2",
+			"oauth.scopes.#":                      "3",
+			"oauth.sp_jwks_url":                   "https://pingidentity.com/jwks",
 		}),
 	)
 
@@ -116,7 +126,10 @@ func davinciApplicationsDataSource_CheckComputedValuesComplete(resourceName stri
 func davinciApplicationsDataSource_CheckComputedValuesBootstrapApplication(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
 		resource.TestCheckTypeSetElemNestedAttrs(fmt.Sprintf("data.pingone_davinci_applications.%s", resourceName), "davinci_applications.*", map[string]string{
-			"name": "PingOne SSO Connection",
+			"api_key.enabled":     "true",
+			"name":                "PingOne SSO Connection",
+			"oauth.grant_types.#": "1",
+			"oauth.scopes.#":      "2",
 		}),
 	)
 }

@@ -302,16 +302,11 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		"value":      types.StringType,
 		"value_hash": types.StringType,
 	}
-	apiKeyAttributes := map[string]attr.Value{
-		"enabled":    types.BoolNull(),
-		"value":      types.StringNull(),
-		"value_hash": types.StringNull(),
-	}
-	apiKeyCredential := response.ApiKey.Value
-	apiKeyAttributes["enabled"] = types.BoolValue(response.ApiKey.Enabled)
-	apiKeyAttributes["value_hash"] = framework.StringOkToTF(response.ApiKey.GetValueHashOk())
-	apiKeyAttributes["value"] = framework.SecretStringPointerToTF(apiKeyCredential, priorApiKey)
-	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, apiKeyAttributes)
+	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
+		"enabled":    types.BoolValue(response.ApiKey.Enabled),
+		"value":      framework.SecretStringPointerToTF(response.ApiKey.Value, priorApiKey),
+		"value_hash": framework.StringOkToTF(response.ApiKey.GetValueHashOk()),
+	})
 	respDiags.Append(diags...)
 	state.ApiKey = apiKeyValue
 	// id
@@ -341,7 +336,6 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		"sp_jwks_openid":                types.StringNull(),
 		"sp_jwks_url":                   types.StringNull(),
 	}
-	oauthClientSecret := response.Oauth.ClientSecret
 	oauthAttributes["client_secret_hash"] = framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
 	// enforce_signed_request_openid is not returned by the API when false, so assume it is false if nil
 	if response.Oauth.EnforceSignedRequestOpenid == nil {
@@ -387,7 +381,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 	oauthAttributes["scopes"] = oauthScopesValue
 	oauthAttributes["sp_jwks_openid"] = types.StringPointerValue(response.Oauth.SpJwksOpenid)
 	oauthAttributes["sp_jwks_url"] = types.StringPointerValue(response.Oauth.SpjwksUrl)
-	oauthAttributes["client_secret"] = framework.SecretStringPointerToTF(oauthClientSecret, priorClientSecret)
+	oauthAttributes["client_secret"] = framework.SecretStringPointerToTF(response.Oauth.ClientSecret, priorClientSecret)
 	oauthValue, diags := types.ObjectValue(oauthAttrTypes, oauthAttributes)
 	respDiags.Append(diags...)
 	state.Oauth = oauthValue
