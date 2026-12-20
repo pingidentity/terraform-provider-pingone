@@ -93,7 +93,7 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 						Computed:  true,
 						Sensitive: true,
 						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseNonNullStateForUnknown(),
+							stringplanmodifier.UseStateForUnknown(),
 						},
 					},
 					"value_hash": schema.StringAttribute{
@@ -140,7 +140,7 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 						Computed:  true,
 						Sensitive: true,
 						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseNonNullStateForUnknown(),
+							stringplanmodifier.UseStateForUnknown(),
 						},
 					},
 					"client_secret_hash": schema.StringAttribute{
