@@ -22,10 +22,6 @@ jobs:
         terraform-version:
           - "1.10.3"
           - "1.17.3"
-    env:
-      TF_CLI_CONFIG_FILE: ${{ runner.temp }}/empty-terraformrc
-      TF_DATA_DIR: ${{ runner.temp }}/terraform-data
-      TF_IN_AUTOMATION: "true"
     steps:
       - name: Install Terraform
         uses: hashicorp/setup-terraform@v3
@@ -35,6 +31,10 @@ jobs:
 
       - name: Initialize providers from the public registry
         shell: bash
+        env:
+          TF_CLI_CONFIG_FILE: ${{ runner.temp }}/empty-terraformrc
+          TF_DATA_DIR: ${{ runner.temp }}/terraform-data
+          TF_IN_AUTOMATION: "true"
         run: |
           set -euo pipefail
           unset TF_PLUGIN_CACHE_DIR
