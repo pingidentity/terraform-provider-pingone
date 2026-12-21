@@ -97,9 +97,6 @@ func TestAccDavinciApplicationKey_HashDrift(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
-			if os.Getenv("PINGONE_MOCK_SECRET_API_VERSION") != "v2" {
-				t.Skip("requires PINGONE_MOCK_SECRET_API_VERSION=v2")
-			}
 			acctest.PreCheckNoTestAccFlaky(t)
 			acctest.PreCheckClient(t)
 			acctest.PreCheckNoBeta(t)

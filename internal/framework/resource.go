@@ -230,6 +230,7 @@ func StringOkToTF(v *string, ok bool) basetypes.StringValue {
 }
 
 // SecretStringPointerToTF converts an optional API credential to a Terraform value. If the API omits or obfuscates (all asterisks) the credential, it retains a usable prior value. If neither value is usable, it returns null.
+// TODO: Remove acceptance of clear credentials from older ordinary-read API responses after full rollout.
 func SecretStringPointerToTF(v *string, prior basetypes.StringValue) basetypes.StringValue {
 	if v != nil && isUsableSecret(*v) {
 		return types.StringValue(*v)

@@ -180,6 +180,7 @@ func (p *ResourceSecretDataSourceModel) toState(apiObject *management.ResourceSe
 	p.Previous, d = resourceSecretPreviousOkToTF(previous, previousOk, types.StringNull())
 	diags.Append(d...)
 
+	// TODO: Remove this clear-secret compatibility once all APIs withhold secrets on reads.
 	secret, _ := apiObject.GetSecretOk()
 	p.Secret = framework.SecretStringPointerToTF(secret, types.StringNull())
 	p.SecretHash = framework.StringOkToTF(apiObject.GetSecretHashOk())

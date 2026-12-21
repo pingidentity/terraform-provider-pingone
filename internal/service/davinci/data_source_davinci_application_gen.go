@@ -157,6 +157,7 @@ func (r *davinciApplicationDataSource) Schema(ctx context.Context, req datasourc
 
 func (state *davinciApplicationDataSourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse) diag.Diagnostics {
 	var respDiags, diags diag.Diagnostics
+	// TODO: Remove api_key.value and oauth.client_secret handling after full rollout.
 	// api_key
 	apiKeyAttrTypes := map[string]attr.Type{
 		"enabled":    types.BoolType,

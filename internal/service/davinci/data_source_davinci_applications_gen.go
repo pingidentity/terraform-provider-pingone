@@ -188,6 +188,7 @@ func (state *davinciApplicationsDataSourceModel) readClientResponse(response *pi
 	}
 	davinciApplicationsElementType := types.ObjectType{AttrTypes: davinciApplicationsAttrTypes}
 	var davinciApplicationsValues []attr.Value
+	// TODO: Remove api_key.value and oauth.client_secret handling after full rollout.
 	for _, davinciApplicationsResponseValue := range response.Embedded.DavinciApplications {
 		davinciApplicationsApiKeyValue, diags := types.ObjectValue(davinciApplicationsApiKeyAttrTypes, map[string]attr.Value{
 			"enabled":    types.BoolValue(davinciApplicationsResponseValue.ApiKey.Enabled),
