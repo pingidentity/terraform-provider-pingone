@@ -1,0 +1,60 @@
+# TEMPORARY diagnostic workflow. Do not merge; remove after investigating
+# registry installation of pingone v1.27.0 and pingfederate v1.12.2.
+name: TEMP - Terraform Registry installation
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-init:
+    name: Terraform ${{ matrix.terraform-version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+        terraform-version:
+          - "1.10.3"
+          - "1.17.3"
+    env:
+      TF_CLI_CONFIG_FILE: ${{ runner.temp }}/empty-terraformrc
+      TF_DATA_DIR: ${{ runner.temp }}/terraform-data
+      TF_IN_AUTOMATION: "true"
+    steps:
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ matrix.terraform-version }}
+          terraform_wrapper: false
+
+      - name: Initialize providers from the public registry
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset TF_PLUGIN_CACHE_DIR
+          mkdir -p "$TF_DATA_DIR"
+          : > "$TF_CLI_CONFIG_FILE"
+          test_dir="$(mktemp -d)"
+          cd "$test_dir"
+          cat > main.tf <<'EOF'
+          terraform {
+            required_providers {
+              pingone = {
+                source  = "pingidentity/pingone"
+                version = "1.27.0"
+              }
+              pingfederate = {
+                source  = "pingidentity/pingfederate"
+                version = "1.12.2"
+              }
+            }
+          }
+          EOF
+          terraform version
+          terraform init -no-color -input=false
