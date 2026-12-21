@@ -98,7 +98,7 @@ Required:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the Amazon client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Amazon client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--apple"></a>
@@ -113,7 +113,7 @@ Required:
 
 Read-Only:
 
-- `client_secret_signing_key_hash` (String) The SHA-256 fingerprint of the Apple client secret signing key, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_signing_key_hash` (String) The SHA-256 fingerprint of the Apple client secret signing key, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--facebook"></a>
@@ -126,7 +126,7 @@ Required:
 
 Read-Only:
 
-- `app_secret_hash` (String) The SHA-256 fingerprint of the Facebook application secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `app_secret_hash` (String) The SHA-256 fingerprint of the Facebook application secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--github"></a>
@@ -139,7 +139,7 @@ Required:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the Github client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Github client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--google"></a>
@@ -152,7 +152,7 @@ Required:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the Google client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Google client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--icon"></a>
@@ -174,7 +174,7 @@ Required:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the LinkedIn client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the LinkedIn client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--linkedin_oidc"></a>
@@ -187,7 +187,7 @@ Required:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the LinkedIn client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the LinkedIn client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--login_button_icon"></a>
@@ -213,7 +213,7 @@ Optional:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the Microsoft client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Microsoft client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--openid_connect"></a>
@@ -238,7 +238,7 @@ Optional:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the OIDC client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the OIDC client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--paypal"></a>
@@ -252,7 +252,7 @@ Required:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the PayPal client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the PayPal client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--saml"></a>
@@ -322,7 +322,7 @@ Required:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the Twitter client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Twitter client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 
 <a id="nestedatt--yahoo"></a>
@@ -335,7 +335,7 @@ Required:
 
 Read-Only:
 
-- `client_secret_hash` (String) The SHA-256 fingerprint of the Yahoo client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Yahoo client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.
 
 ## Import
 

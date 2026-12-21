@@ -1,5 +1,5 @@
 ```release-note:enhancement
-resource/pingone_identity_provider: Added computed `client_secret_hash`, `app_secret_hash`, and `client_secret_signing_key_hash` for applicable identity provider blocks. Preserve configured secrets when API responses omit or obfuscate clear values, and compare later API fingerprints against the managed baseline to detect drift.
+resource/pingone_identity_provider: Added computed `client_secret_hash`, `app_secret_hash`, and `client_secret_signing_key_hash` for applicable identity provider blocks. Preserve configured secrets when API responses omit or obfuscate clear values, and compare later API fingerprints against the managed baseline to detect drift. Require one initial in-place update to apply the configured secret when a fingerprint is first observed without a prior fingerprint baseline, including after import. Later fingerprint drift also requires an in-place update, not replacement.
 ```
 
 ```release-note:note

@@ -16,7 +16,7 @@ import (
 
 func identityProviderCredentialHashSchemaAttribute(secretDescription string) schema.StringAttribute {
 	return schema.StringAttribute{
-		Description: framework.SchemaAttributeDescriptionFromMarkdown(fmt.Sprintf("The SHA-256 fingerprint of %s, in `sha256:<hash>` format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.", secretDescription)).Description,
+		Description: framework.SchemaAttributeDescriptionFromMarkdown(fmt.Sprintf("The SHA-256 fingerprint of %s, in `sha256:<hash>` format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint without a prior baseline also schedules one initial in-place update, including after import.", secretDescription)).Description,
 		Computed:    true,
 	}
 }
@@ -122,6 +122,7 @@ func identityProviderCredentialObject(data *identityProviderResourceModelV1, cre
 	}
 }
 
+// identityProviderCredentialForAPI returns a supported credential and whether a fingerprint is available.
 func identityProviderCredentialForAPI(apiObject *management.IdentityProvider) (identityProviderCredential, *string, bool) {
 	if apiObject == nil {
 		return identityProviderCredential{}, nil, false
@@ -199,9 +200,9 @@ func (r *IdentityProviderResource) ModifyPlan(ctx context.Context, req resource.
 	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
-	hashDrift, diags := framework.HasCredentialHashDrift(ctx, req.Private)
+	rotationRequired, diags := framework.RequiresCredentialRotation(ctx, req.Private)
 	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() || !hashDrift {
+	if resp.Diagnostics.HasError() || !rotationRequired {
 		return
 	}
 	var plan, state identityProviderResourceModelV1
