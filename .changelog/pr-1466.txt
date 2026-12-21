@@ -1,5 +1,9 @@
+```release-note:breaking-change
+resource/pingone_davinci_application: Removed computed `api_key.value` and `oauth.client_secret` attributes because the API will no longer return clear credentials. Use `pingone_davinci_application_key` for a managed API key and `pingone_davinci_application_secret` for a managed OAuth client secret instead. Review rotation impact before adding these child resources to existing applications; importing them does not recover an unavailable plaintext credential. Parent `api_key.enabled`, `api_key.value_hash`, and `oauth.client_secret_hash` remain available.
+```
+
 ```release-note:enhancement
-resource/pingone_davinci_application: Added computed `api_key.value_hash` and `oauth.client_secret_hash` attributes. Handle omitted or asterisk-obfuscated clear values while preserving clear creation responses and usable plan/state credentials during create, refresh, and update.
+resource/pingone_davinci_application: Added computed `api_key.value_hash` and `oauth.client_secret_hash` attributes.
 ```
 
 ```release-note:enhancement

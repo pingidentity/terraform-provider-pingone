@@ -89,13 +89,6 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 						Optional: true,
 						Default:  booldefault.StaticBool(true),
 					},
-					"value": schema.StringAttribute{
-						Computed:  true,
-						Sensitive: true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
-					},
 					"value_hash": schema.StringAttribute{
 						Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
 						Computed:    true,
@@ -136,13 +129,6 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 			},
 			"oauth": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{
-					"client_secret": schema.StringAttribute{
-						Computed:  true,
-						Sensitive: true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
-					},
 					"client_secret_hash": schema.StringAttribute{
 						Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
 						Computed:    true,
@@ -294,17 +280,15 @@ func (model *davinciApplicationResourceModel) buildClientStructPut() (*pingone.D
 	return result, respDiags
 }
 
-func (state *davinciApplicationResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse, priorApiKey, priorClientSecret types.String) diag.Diagnostics {
+func (state *davinciApplicationResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse) diag.Diagnostics {
 	var respDiags, diags diag.Diagnostics
 	// api_key
 	apiKeyAttrTypes := map[string]attr.Type{
 		"enabled":    types.BoolType,
-		"value":      types.StringType,
 		"value_hash": types.StringType,
 	}
 	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
 		"enabled":    types.BoolValue(response.ApiKey.Enabled),
-		"value":      framework.SecretStringPointerToTF(response.ApiKey.Value, priorApiKey),
 		"value_hash": framework.StringOkToTF(response.ApiKey.GetValueHashOk()),
 	})
 	respDiags.Append(diags...)
@@ -315,7 +299,6 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 	state.Name = types.StringValue(response.Name)
 	// oauth
 	oauthAttrTypes := map[string]attr.Type{
-		"client_secret":                 types.StringType,
 		"client_secret_hash":            types.StringType,
 		"enforce_signed_request_openid": types.BoolType,
 		"grant_types":                   types.SetType{ElemType: types.StringType},
@@ -326,7 +309,6 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		"sp_jwks_url":                   types.StringType,
 	}
 	oauthAttributes := map[string]attr.Value{
-		"client_secret":                 types.StringNull(),
 		"client_secret_hash":            types.StringNull(),
 		"enforce_signed_request_openid": types.BoolNull(),
 		"grant_types":                   types.SetNull(types.StringType),
@@ -381,7 +363,6 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 	oauthAttributes["scopes"] = oauthScopesValue
 	oauthAttributes["sp_jwks_openid"] = types.StringPointerValue(response.Oauth.SpJwksOpenid)
 	oauthAttributes["sp_jwks_url"] = types.StringPointerValue(response.Oauth.SpjwksUrl)
-	oauthAttributes["client_secret"] = framework.SecretStringPointerToTF(response.Oauth.ClientSecret, priorClientSecret)
 	oauthValue, diags := types.ObjectValue(oauthAttrTypes, oauthAttributes)
 	respDiags.Append(diags...)
 	state.Oauth = oauthValue
@@ -440,11 +421,7 @@ func (r *davinciApplicationResource) Read(ctx context.Context, req resource.Read
 	}
 
 	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(
-		responseData,
-		davinciApplicationStringAttribute(data.ApiKey, "value"),
-		davinciApplicationStringAttribute(data.Oauth, "client_secret"),
-	)...)
+	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -506,11 +483,7 @@ func (r *davinciApplicationResource) Update(ctx context.Context, req resource.Up
 	}
 
 	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(
-		responseData,
-		davinciApplicationStringAttribute(data.ApiKey, "value"),
-		davinciApplicationStringAttribute(data.Oauth, "client_secret"),
-	)...)
+	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
 
 	if resp.Diagnostics.HasError() {
 		return

@@ -20,11 +20,9 @@ import (
 var (
 	davinciApplicationApiKeyDefault = types.ObjectValueMust(map[string]attr.Type{
 		"enabled":    types.BoolType,
-		"value":      types.StringType,
 		"value_hash": types.StringType,
 	}, map[string]attr.Value{
 		"enabled":    types.BoolValue(true),
-		"value":      types.StringUnknown(),
 		"value_hash": types.StringUnknown(),
 	})
 	davinciApplicationOauthGrantTypesDefault = types.SetValueMust(types.StringType, []attr.Value{
@@ -36,7 +34,6 @@ var (
 	})
 	emptySetDefault                = types.SetValueMust(types.StringType, nil)
 	davinciApplicationOauthDefault = types.ObjectValueMust(map[string]attr.Type{
-		"client_secret":                 types.StringType,
 		"client_secret_hash":            types.StringType,
 		"enforce_signed_request_openid": types.BoolType,
 		"grant_types":                   types.SetType{ElemType: types.StringType},
@@ -46,7 +43,6 @@ var (
 		"sp_jwks_openid":                types.StringType,
 		"sp_jwks_url":                   types.StringType,
 	}, map[string]attr.Value{
-		"client_secret":                 types.StringUnknown(),
 		"client_secret_hash":            types.StringUnknown(),
 		"enforce_signed_request_openid": types.BoolValue(false),
 		"grant_types":                   davinciApplicationOauthGrantTypesDefault,
@@ -68,17 +64,6 @@ func davinciApplicationStringAttribute(object types.Object, attributeName string
 		return types.StringNull()
 	}
 	return value
-}
-
-func davinciApplicationCreateCredentialValues(createResponse *pingone.DaVinciApplicationResponse, priorApiKey, priorClientSecret types.String) (types.String, types.String) {
-	var apiKeyValue, clientSecret *string
-	if createResponse != nil {
-		apiKeyValue, _ = createResponse.ApiKey.GetValueOk()
-		clientSecret, _ = createResponse.Oauth.GetClientSecretOk()
-	}
-
-	return framework.SecretStringPointerToTF(apiKeyValue, priorApiKey),
-		framework.SecretStringPointerToTF(clientSecret, priorClientSecret)
 }
 
 // Build the PUT client struct to be used after initial creation
@@ -254,13 +239,8 @@ func (r *davinciApplicationResource) Create(ctx context.Context, req resource.Cr
 		return
 	}
 
-	// Prefer credentials disclosed by the initial POST, then usable plan/state credentials, before processing a potentially masked PUT response.
-	apiKeyValue, clientSecret := davinciApplicationCreateCredentialValues(
-		createResponseData,
-		davinciApplicationStringAttribute(data.ApiKey, "value"),
-		davinciApplicationStringAttribute(data.Oauth, "client_secret"),
-	)
-	resp.Diagnostics.Append(data.readClientResponse(responseData, apiKeyValue, clientSecret)...)
+	// Read response into the model
+	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
 
 	if resp.Diagnostics.HasError() {
 		return
