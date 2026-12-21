@@ -2,12 +2,12 @@
 page_title: "pingone_davinci_application_key Resource - terraform-provider-pingone"
 subcategory: "DaVinci"
 description: |-
-  Resource to rotate the API key for a DaVinci application. When the API returns a credential fingerprint, an out-of-band change forces replacement and rotation. Older APIs without fingerprints cannot detect this drift.
+  Resource to rotate the API key for a DaVinci application.
 ---
 
 # pingone_davinci_application_key (Resource)
 
-Resource to rotate the API key for a DaVinci application. When the API returns a credential fingerprint, an out-of-band change forces replacement and rotation. Older APIs without fingerprints cannot detect this drift.
+Resource to rotate the API key for a DaVinci application.
 
 ## Example Usage
 

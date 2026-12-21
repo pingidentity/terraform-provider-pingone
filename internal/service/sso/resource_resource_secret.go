@@ -69,7 +69,7 @@ func (r *ResourceSecretResource) Schema(ctx context.Context, req resource.Schema
 
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		Description: "Resource to generate and read an resource secret for an administrator defined resource configured in PingOne. When the API returns a credential fingerprint, an out-of-band change forces replacement and regeneration. Older APIs without fingerprints cannot detect this drift.",
+		Description: "Resource to generate and read an resource secret for an administrator defined resource configured in PingOne.",
 
 		Attributes: map[string]schema.Attribute{
 			"environment_id": framework.Attr_LinkID(

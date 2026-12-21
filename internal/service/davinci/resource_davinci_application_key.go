@@ -79,7 +79,7 @@ type davinciApplicationKeyResourceModel struct {
 
 func (r *davinciApplicationKeyResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Resource to rotate the API key for a DaVinci application. When the API returns a credential fingerprint, an out-of-band change forces replacement and rotation. Older APIs without fingerprints cannot detect this drift.",
+		Description: "Resource to rotate the API key for a DaVinci application.",
 		Attributes: map[string]schema.Attribute{
 			"api_key": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{

@@ -78,7 +78,7 @@ type davinciApplicationSecretResourceModel struct {
 
 func (r *davinciApplicationSecretResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Resource to rotate the OAuth client secret for a DaVinci application. When the API returns a credential fingerprint, an out-of-band change forces replacement and rotation. Older APIs without fingerprints cannot detect this drift.",
+		Description: "Resource to rotate the OAuth client secret for a DaVinci application.",
 		Attributes: map[string]schema.Attribute{
 			"davinci_application_id": schema.StringAttribute{
 				Required:    true,
