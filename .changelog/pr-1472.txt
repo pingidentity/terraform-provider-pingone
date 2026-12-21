@@ -1,0 +1,7 @@
+```release-note:enhancement
+resource/pingone_identity_provider: Added computed `client_secret_hash`, `app_secret_hash`, and `client_secret_signing_key_hash` for applicable identity provider blocks. Preserve configured secrets when API responses omit or obfuscate clear values, and compare later API fingerprints against the managed baseline to detect drift.
+```
+
+```release-note:note
+bump `github.com/pingidentity/pingone-go-sdk-legacy/management` v0.87.1 => v0.87.2-0.20261221211155-955d3871c3ea
+```
