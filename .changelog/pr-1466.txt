@@ -1,5 +1,5 @@
 ```release-note:breaking-change
-resource/pingone_davinci_application: Removed computed `api_key.value` and `oauth.client_secret` attributes because the API will no longer return clear credentials. Use `pingone_davinci_application_key` for a managed API key and `pingone_davinci_application_secret` for a managed OAuth client secret instead. Review rotation impact before adding these child resources to existing applications; importing them does not recover an unavailable plaintext credential. Parent `api_key.enabled`, `api_key.value_hash`, and `oauth.client_secret_hash` remain available.
+resource/pingone_davinci_application: Removed computed `api_key.value` and `oauth.client_secret` attributes because the API will no longer return clear credentials. Use `pingone_davinci_application_key` for a managed API key and `pingone_davinci_application_secret` for a managed OAuth client secret instead. Review rotation impact before adding or importing these child resources to existing applications. First fingerprint observation without a prior hash baseline triggers one initial rotation. Importing them does not recover an unavailable plaintext credential. Parent `api_key.enabled`, `api_key.value_hash`, and `oauth.client_secret_hash` remain available.
 ```
 
 ```release-note:enhancement
@@ -7,11 +7,11 @@ resource/pingone_davinci_application: Added computed `api_key.value_hash` and `o
 ```
 
 ```release-note:enhancement
-resource/pingone_davinci_application_secret: Added computed `oauth.client_secret_hash`. Handle omitted or asterisk-obfuscated clear values, preserving usable known clear values during refresh and returning null when a new rotated secret is withheld. Require replacement and rotation when the API reports a different current credential fingerprint.
+resource/pingone_davinci_application_secret: Added computed `oauth.client_secret_hash`. Handle omitted or asterisk-obfuscated clear values, preserving usable known clear values during refresh and returning null when a new rotated secret is withheld. Require one initial rotation when a fingerprint is first observed without a prior hash baseline, including after import. Require replacement and rotation when the API subsequently reports a different current credential fingerprint.
 ```
 
 ```release-note:enhancement
-resource/pingone_davinci_application_key: Added computed `api_key.value_hash`. Handle omitted or asterisk-obfuscated clear values, preserving usable known clear values during refresh and returning null when a new rotated key is withheld. Require replacement and rotation when the API reports a different current credential fingerprint.
+resource/pingone_davinci_application_key: Added computed `api_key.value_hash`. Handle omitted or asterisk-obfuscated clear values, preserving usable known clear values during refresh and returning null when a new rotated key is withheld. Require one initial rotation when a fingerprint is first observed without a prior hash baseline, including after import. Require replacement and rotation when the API subsequently reports a different current credential fingerprint.
 ```
 
 ```release-note:enhancement
@@ -23,7 +23,7 @@ data-source/pingone_davinci_applications: Added computed `api_key.value_hash` an
 ```
 
 ```release-note:enhancement
-resource/pingone_application_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Preserve cleartext returned by initial rotation and usable prior values during later omitted or asterisk-obfuscated responses. Require replacement and regeneration when the API reports a different current credential fingerprint.
+resource/pingone_application_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Preserve cleartext returned by initial rotation and usable prior values during later omitted or asterisk-obfuscated responses. Require one initial regeneration when a fingerprint is first observed without a prior hash baseline, including after import. Require replacement and regeneration when the API subsequently reports a different current credential fingerprint.
 ```
 
 ```release-note:enhancement
@@ -31,7 +31,7 @@ data-source/pingone_application_secret: Added computed `secret_hash` and `previo
 ```
 
 ```release-note:enhancement
-resource/pingone_resource_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Preserve cleartext returned by initial rotation and usable prior values during later omitted or asterisk-obfuscated responses. Require replacement and regeneration when the API reports a different current credential fingerprint.
+resource/pingone_resource_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Preserve cleartext returned by initial rotation and usable prior values during later omitted or asterisk-obfuscated responses. Require one initial regeneration when a fingerprint is first observed without a prior hash baseline, including after import. Require replacement and regeneration when the API subsequently reports a different current credential fingerprint.
 ```
 
 ```release-note:enhancement

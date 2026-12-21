@@ -158,12 +158,12 @@ func (r *ApplicationSecretResource) ModifyPlan(ctx context.Context, req resource
 		}
 	}
 
-	hashDrift, d := framework.HasCredentialHashDrift(ctx, req.Private)
+	rotationRequired, d := framework.RequiresCredentialRotation(ctx, req.Private)
 	resp.Diagnostics.Append(d...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if hashDrift {
+	if rotationRequired {
 		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("secret_hash"))
 		// Refresh can already contain the new backend hash. Plan a newly generated hash so Terraform produces an actual replacement diff.
 		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("secret_hash"), types.StringUnknown())...)

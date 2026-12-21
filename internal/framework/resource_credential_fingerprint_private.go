@@ -10,8 +10,9 @@ import (
 )
 
 const (
-	managedCredentialHashPrivateKey = "managed_credential_hash"
-	credentialHashDriftPrivateKey   = "credential_hash_drift"
+	managedCredentialHashPrivateKey            = "managed_credential_hash"
+	credentialHashDriftPrivateKey              = "credential_hash_drift"
+	credentialInitialRotationPendingPrivateKey = "credential_initial_rotation_pending"
 )
 
 type credentialFingerprintPrivateState interface {
@@ -20,11 +21,17 @@ type credentialFingerprintPrivateState interface {
 }
 
 // RecordManagedCredentialHash records the fingerprint from a successfully managed credential write, not one obtained from a subsequent ordinary read.
-// Supported writes include generation or rotation and applying a configured credential. APIs that do not expose credential fingerprints retain their existing behavior.
+// Supported writes include generation, rotation, and applying a configured credential. It completes any pending initial rotation.
+// APIs that do not expose credential fingerprints retain their existing behavior.
 // TODO: Remove generation-fingerprint compatibility once all deployed APIs provide hashes.
 func RecordManagedCredentialHash(ctx context.Context, privateState credentialFingerprintPrivateState, hash *string, ok bool) diag.Diagnostics {
 	var diags diag.Diagnostics
-	if privateState == nil || !ok || hash == nil || *hash == "" {
+	if privateState == nil {
+		return diags
+	}
+
+	diags.Append(privateState.SetKey(ctx, credentialInitialRotationPendingPrivateKey, nil)...)
+	if diags.HasError() || !ok || hash == nil || *hash == "" {
 		return diags
 	}
 
@@ -37,8 +44,8 @@ func RecordManagedCredentialHash(ctx context.Context, privateState credentialFin
 
 // RecordObservedCredentialHash compares an API fingerprint against the last provider-managed fingerprint.
 // Existing public hash state is used for the initial baseline after a provider upgrade. A first
-// observed fingerprint without any baseline is adopted, as required for import. Ordinary reads
-// never replace a known generated baseline.
+// observed fingerprint without any baseline is adopted but schedules one initial rotation, including
+// after import. This establishes a provider-known credential regardless of unknowable earlier rotation history.
 func RecordObservedCredentialHash(ctx context.Context, privateState credentialFingerprintPrivateState, priorPublicHash string, observedHash *string, observedHashOk bool) diag.Diagnostics {
 	var diags diag.Diagnostics
 	if privateState == nil {
@@ -53,10 +60,10 @@ func RecordObservedCredentialHash(ctx context.Context, privateState credentialFi
 
 	if managedHash == "" {
 		managedHash = priorPublicHash
-		adoptObservedHash := false
+		pendingInitialRotation := false
 		if managedHash == "" && observedHashOk && observedHash != nil {
 			managedHash = *observedHash
-			adoptObservedHash = true
+			pendingInitialRotation = true
 		}
 		if managedHash == "" {
 			return diags
@@ -65,14 +72,18 @@ func RecordObservedCredentialHash(ctx context.Context, privateState credentialFi
 		if diags.HasError() {
 			return diags
 		}
-		if adoptObservedHash {
+		if pendingInitialRotation {
 			diags.Append(privateState.SetKey(ctx, credentialHashDriftPrivateKey, nil)...)
+			if diags.HasError() {
+				return diags
+			}
+			diags.Append(setCredentialHash(ctx, privateState, credentialInitialRotationPendingPrivateKey, *observedHash)...)
 			return diags
 		}
 	}
 
 	// Older APIs can omit the fingerprint entirely.
-	// TODO: Remove this missing-fingerprint case after full rollout. Keep baseline adoption for imports and older Terraform state.
+	// TODO: Remove this missing-fingerprint case after full rollout. Keep baseline initialization and initial rotation for imports and older Terraform state.
 	if !observedHashOk || observedHash == nil || *observedHash == "" {
 		return diags
 	}
@@ -93,6 +104,22 @@ func HasCredentialHashDrift(ctx context.Context, privateState credentialFingerpr
 
 	driftedHash, diags := getCredentialHash(ctx, privateState, credentialHashDriftPrivateKey)
 	return driftedHash != "", diags
+}
+
+// RequiresCredentialRotation reports either a known hash mismatch or a pending initial rotation after first hash observation.
+func RequiresCredentialRotation(ctx context.Context, privateState credentialFingerprintPrivateState) (bool, diag.Diagnostics) {
+	if privateState == nil {
+		return false, nil
+	}
+
+	pendingHash, diags := getCredentialHash(ctx, privateState, credentialInitialRotationPendingPrivateKey)
+	if diags.HasError() {
+		return false, diags
+	}
+
+	hashDrift, d := HasCredentialHashDrift(ctx, privateState)
+	diags.Append(d...)
+	return pendingHash != "" || hashDrift, diags
 }
 
 func getCredentialHash(ctx context.Context, privateState credentialFingerprintPrivateState, key string) (string, diag.Diagnostics) {
