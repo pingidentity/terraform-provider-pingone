@@ -33,7 +33,7 @@ terraform {
   required_providers {
     pingone = {
       source  = "pingidentity/pingone"
-      version = ">= 1.27, < 1.28"
+      version = ">= 1.28, < 1.29"
     }
   }
 }
@@ -57,7 +57,7 @@ terraform {
   required_providers {
     pingone = {
       source  = "pingidentity/pingone"
-      version = ">= 1.27, < 1.28"
+      version = ">= 1.28, < 1.29"
     }
   }
 }
@@ -85,7 +85,7 @@ terraform {
   required_providers {
     pingone = {
       source  = "pingidentity/pingone"
-      version = ">= 1.27, < 1.28"
+      version = ">= 1.28, < 1.29"
     }
   }
 }
