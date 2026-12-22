@@ -89,11 +89,11 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 						Optional: true,
 						Default:  booldefault.StaticBool(true),
 					},
-					"value": schema.StringAttribute{
-						Computed:  true,
-						Sensitive: true,
+					"value_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
+						Computed:    true,
 						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseNonNullStateForUnknown(),
+							stringplanmodifier.UseStateForUnknown(),
 						},
 					},
 				},
@@ -129,11 +129,11 @@ func (r *davinciApplicationResource) Schema(ctx context.Context, req resource.Sc
 			},
 			"oauth": schema.SingleNestedAttribute{
 				Attributes: map[string]schema.Attribute{
-					"client_secret": schema.StringAttribute{
-						Computed:  true,
-						Sensitive: true,
+					"client_secret_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
+						Computed:    true,
 						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseNonNullStateForUnknown(),
+							stringplanmodifier.UseStateForUnknown(),
 						},
 					},
 					"enforce_signed_request_openid": schema.BoolAttribute{
@@ -284,12 +284,12 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 	var respDiags, diags diag.Diagnostics
 	// api_key
 	apiKeyAttrTypes := map[string]attr.Type{
-		"enabled": types.BoolType,
-		"value":   types.StringType,
+		"enabled":    types.BoolType,
+		"value_hash": types.StringType,
 	}
 	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
-		"enabled": types.BoolValue(response.ApiKey.Enabled),
-		"value":   types.StringValue(response.ApiKey.Value),
+		"enabled":    types.BoolValue(response.ApiKey.Enabled),
+		"value_hash": framework.StringOkToTF(response.ApiKey.GetValueHashOk()),
 	})
 	respDiags.Append(diags...)
 	state.ApiKey = apiKeyValue
@@ -299,7 +299,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 	state.Name = types.StringValue(response.Name)
 	// oauth
 	oauthAttrTypes := map[string]attr.Type{
-		"client_secret":                 types.StringType,
+		"client_secret_hash":            types.StringType,
 		"enforce_signed_request_openid": types.BoolType,
 		"grant_types":                   types.SetType{ElemType: types.StringType},
 		"logout_uris":                   types.SetType{ElemType: types.StringType},
@@ -308,12 +308,22 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		"sp_jwks_openid":                types.StringType,
 		"sp_jwks_url":                   types.StringType,
 	}
+	oauthAttributes := map[string]attr.Value{
+		"client_secret_hash":            types.StringNull(),
+		"enforce_signed_request_openid": types.BoolNull(),
+		"grant_types":                   types.SetNull(types.StringType),
+		"logout_uris":                   types.SetNull(types.StringType),
+		"redirect_uris":                 types.SetNull(types.StringType),
+		"scopes":                        types.SetNull(types.StringType),
+		"sp_jwks_openid":                types.StringNull(),
+		"sp_jwks_url":                   types.StringNull(),
+	}
+	oauthAttributes["client_secret_hash"] = framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
 	// enforce_signed_request_openid is not returned by the API when false, so assume it is false if nil
-	var oauthEnforceSignedRequestOpenidValue types.Bool
 	if response.Oauth.EnforceSignedRequestOpenid == nil {
-		oauthEnforceSignedRequestOpenidValue = types.BoolValue(false)
+		oauthAttributes["enforce_signed_request_openid"] = types.BoolValue(false)
 	} else {
-		oauthEnforceSignedRequestOpenidValue = types.BoolValue(*response.Oauth.EnforceSignedRequestOpenid)
+		oauthAttributes["enforce_signed_request_openid"] = types.BoolValue(*response.Oauth.EnforceSignedRequestOpenid)
 	}
 	var oauthGrantTypesValue types.Set
 	if response.Oauth.GrantTypes == nil {
@@ -323,6 +333,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		oauthGrantTypesValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.GrantTypes)
 		respDiags.Append(diags...)
 	}
+	oauthAttributes["grant_types"] = oauthGrantTypesValue
 	var oauthLogoutUrisValue types.Set
 	if response.Oauth.LogoutUris == nil {
 		oauthLogoutUrisValue, diags = types.SetValue(types.StringType, []attr.Value{})
@@ -331,6 +342,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		oauthLogoutUrisValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.LogoutUris)
 		respDiags.Append(diags...)
 	}
+	oauthAttributes["logout_uris"] = oauthLogoutUrisValue
 	var oauthRedirectUrisValue types.Set
 	if response.Oauth.RedirectUris == nil {
 		oauthRedirectUrisValue, diags = types.SetValue(types.StringType, []attr.Value{})
@@ -339,6 +351,7 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		oauthRedirectUrisValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.RedirectUris)
 		respDiags.Append(diags...)
 	}
+	oauthAttributes["redirect_uris"] = oauthRedirectUrisValue
 	var oauthScopesValue types.Set
 	if response.Oauth.Scopes == nil {
 		oauthScopesValue, diags = types.SetValue(types.StringType, []attr.Value{})
@@ -347,16 +360,10 @@ func (state *davinciApplicationResourceModel) readClientResponse(response *pingo
 		oauthScopesValue, diags = types.SetValueFrom(context.Background(), types.StringType, response.Oauth.Scopes)
 		respDiags.Append(diags...)
 	}
-	oauthValue, diags := types.ObjectValue(oauthAttrTypes, map[string]attr.Value{
-		"client_secret":                 types.StringValue(response.Oauth.ClientSecret),
-		"enforce_signed_request_openid": oauthEnforceSignedRequestOpenidValue,
-		"grant_types":                   oauthGrantTypesValue,
-		"logout_uris":                   oauthLogoutUrisValue,
-		"redirect_uris":                 oauthRedirectUrisValue,
-		"scopes":                        oauthScopesValue,
-		"sp_jwks_openid":                types.StringPointerValue(response.Oauth.SpJwksOpenid),
-		"sp_jwks_url":                   types.StringPointerValue(response.Oauth.SpjwksUrl),
-	})
+	oauthAttributes["scopes"] = oauthScopesValue
+	oauthAttributes["sp_jwks_openid"] = types.StringPointerValue(response.Oauth.SpJwksOpenid)
+	oauthAttributes["sp_jwks_url"] = types.StringPointerValue(response.Oauth.SpjwksUrl)
+	oauthValue, diags := types.ObjectValue(oauthAttrTypes, oauthAttributes)
 	respDiags.Append(diags...)
 	state.Oauth = oauthValue
 	return respDiags

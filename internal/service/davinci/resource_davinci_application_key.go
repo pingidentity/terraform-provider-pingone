@@ -96,6 +96,13 @@ func (r *davinciApplicationKeyResource) Schema(ctx context.Context, req resource
 							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
+					"value_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
+						Computed:    true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
 				},
 				Computed: true,
 				PlanModifiers: []planmodifier.Object{
@@ -140,8 +147,8 @@ func (r *davinciApplicationKeyResource) Schema(ctx context.Context, req resource
 
 // Rotate the api key via RequiresReplace when the trigger values change
 func (r *davinciApplicationKeyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	// Destruction plan
-	if req.Plan.Raw.IsNull() {
+	// Destruction and creation plans do not have a managed credential hash to compare.
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
 
@@ -164,22 +171,35 @@ func (r *davinciApplicationKeyResource) ModifyPlan(ctx context.Context, req reso
 
 	for k, v := range planValues {
 		if stateValue, ok := stateValues[k]; ok && (v == types.StringUnknown() || !stateValue.Equal(v)) {
-			resp.RequiresReplace = path.Paths{path.Root("rotation_trigger_values")}
+			resp.RequiresReplace = append(resp.RequiresReplace, path.Root("rotation_trigger_values"))
 			break
 		}
 	}
+
+	hashDrift, d := framework.HasCredentialHashDrift(ctx, req.Private)
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if hashDrift {
+		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("api_key").AtName("value_hash"))
+		// Refresh can already contain the new backend hash. Plan a newly generated hash so Terraform produces an actual replacement diff.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("api_key").AtName("value_hash"), types.StringUnknown())...)
+	}
 }
 
-func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse) diag.Diagnostics {
+func (state *davinciApplicationKeyResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse, priorApiKey types.String) diag.Diagnostics {
 	var respDiags, diags diag.Diagnostics
 	// api_key
 	apiKeyAttrTypes := map[string]attr.Type{
-		"enabled": types.BoolType,
-		"value":   types.StringType,
+		"enabled":    types.BoolType,
+		"value":      types.StringType,
+		"value_hash": types.StringType,
 	}
 	apiKeyValue, diags := types.ObjectValue(apiKeyAttrTypes, map[string]attr.Value{
-		"enabled": types.BoolValue(response.ApiKey.Enabled),
-		"value":   types.StringValue(response.ApiKey.Value),
+		"enabled":    types.BoolValue(response.ApiKey.Enabled),
+		"value":      framework.SecretStringPointerToTF(response.ApiKey.Value, priorApiKey),
+		"value_hash": framework.StringOkToTF(response.ApiKey.GetValueHashOk()),
 	})
 	respDiags.Append(diags...)
 	state.ApiKey = apiKeyValue
@@ -235,9 +255,15 @@ func (r *davinciApplicationKeyResource) Create(ctx context.Context, req resource
 		return
 	}
 
-	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	// Read response into the model. Rotation must not fall back to a prior key from the replacement plan.
+	resp.Diagnostics.Append(data.readClientResponse(responseData, types.StringNull())...)
 
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	generatedHash, hasGeneratedHash := responseData.ApiKey.GetValueHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -297,8 +323,15 @@ func (r *davinciApplicationKeyResource) Read(ctx context.Context, req resource.R
 		return
 	}
 
+	priorHash := davinciApplicationStringAttribute(data.ApiKey, "value_hash").ValueString()
+	observedHash, hasObservedHash := responseData.ApiKey.GetValueHashOk()
+	resp.Diagnostics.Append(framework.RecordObservedCredentialHash(ctx, resp.Private, priorHash, observedHash, hasObservedHash)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	resp.Diagnostics.Append(data.readClientResponse(responseData, davinciApplicationStringAttribute(data.ApiKey, "value"))...)
 
 	if resp.Diagnostics.HasError() {
 		return

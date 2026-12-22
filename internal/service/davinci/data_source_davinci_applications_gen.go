@@ -84,6 +84,10 @@ func (r *davinciApplicationsDataSource) Schema(ctx context.Context, req datasour
 									Computed:  true,
 									Sensitive: true,
 								},
+								"value_hash": schema.StringAttribute{
+									Description: "A SHA-256 hash of the API key value in `sha256:<hash>` format.",
+									Computed:    true,
+								},
 							},
 							Computed: true,
 						},
@@ -98,6 +102,10 @@ func (r *davinciApplicationsDataSource) Schema(ctx context.Context, req datasour
 								"client_secret": schema.StringAttribute{
 									Computed:  true,
 									Sensitive: true,
+								},
+								"client_secret_hash": schema.StringAttribute{
+									Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
+									Computed:    true,
 								},
 								"enforce_signed_request_openid": schema.BoolAttribute{
 									Computed: true,
@@ -157,11 +165,13 @@ func (state *davinciApplicationsDataSourceModel) readClientResponse(response *pi
 	var respDiags, diags diag.Diagnostics
 	// davinci_applications
 	davinciApplicationsApiKeyAttrTypes := map[string]attr.Type{
-		"enabled": types.BoolType,
-		"value":   types.StringType,
+		"enabled":    types.BoolType,
+		"value":      types.StringType,
+		"value_hash": types.StringType,
 	}
 	davinciApplicationsOauthAttrTypes := map[string]attr.Type{
 		"client_secret":                 types.StringType,
+		"client_secret_hash":            types.StringType,
 		"enforce_signed_request_openid": types.BoolType,
 		"grant_types":                   types.SetType{ElemType: types.StringType},
 		"logout_uris":                   types.SetType{ElemType: types.StringType},
@@ -178,10 +188,12 @@ func (state *davinciApplicationsDataSourceModel) readClientResponse(response *pi
 	}
 	davinciApplicationsElementType := types.ObjectType{AttrTypes: davinciApplicationsAttrTypes}
 	var davinciApplicationsValues []attr.Value
+	// TODO: Remove api_key.value and oauth.client_secret handling after full rollout.
 	for _, davinciApplicationsResponseValue := range response.Embedded.DavinciApplications {
 		davinciApplicationsApiKeyValue, diags := types.ObjectValue(davinciApplicationsApiKeyAttrTypes, map[string]attr.Value{
-			"enabled": types.BoolValue(davinciApplicationsResponseValue.ApiKey.Enabled),
-			"value":   types.StringValue(davinciApplicationsResponseValue.ApiKey.Value),
+			"enabled":    types.BoolValue(davinciApplicationsResponseValue.ApiKey.Enabled),
+			"value":      framework.SecretStringPointerToTF(davinciApplicationsResponseValue.ApiKey.Value, types.StringNull()),
+			"value_hash": framework.StringOkToTF(davinciApplicationsResponseValue.ApiKey.GetValueHashOk()),
 		})
 		respDiags.Append(diags...)
 		davinciApplicationsOauthGrantTypesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.GrantTypes)
@@ -193,7 +205,8 @@ func (state *davinciApplicationsDataSourceModel) readClientResponse(response *pi
 		davinciApplicationsOauthScopesValue, diags := types.SetValueFrom(context.Background(), types.StringType, davinciApplicationsResponseValue.Oauth.Scopes)
 		respDiags.Append(diags...)
 		davinciApplicationsOauthValue, diags := types.ObjectValue(davinciApplicationsOauthAttrTypes, map[string]attr.Value{
-			"client_secret":                 types.StringValue(davinciApplicationsResponseValue.Oauth.ClientSecret),
+			"client_secret":                 framework.SecretStringPointerToTF(davinciApplicationsResponseValue.Oauth.ClientSecret, types.StringNull()),
+			"client_secret_hash":            framework.StringOkToTF(davinciApplicationsResponseValue.Oauth.GetClientSecretHashOk()),
 			"enforce_signed_request_openid": types.BoolPointerValue(davinciApplicationsResponseValue.Oauth.EnforceSignedRequestOpenid),
 			"grant_types":                   davinciApplicationsOauthGrantTypesValue,
 			"logout_uris":                   davinciApplicationsOauthLogoutUrisValue,

@@ -31,13 +31,15 @@ type ApplicationSecretResourceModel struct {
 	ApplicationId           pingonetypes.ResourceIDValue `tfsdk:"application_id"`
 	Previous                types.Object                 `tfsdk:"previous"`
 	Secret                  types.String                 `tfsdk:"secret"`
+	SecretHash              types.String                 `tfsdk:"secret_hash"`
 	RegenerateTriggerValues types.Map                    `tfsdk:"regenerate_trigger_values"`
 }
 
 type ApplicationSecretPreviousResourceModel struct {
-	Secret    types.String      `tfsdk:"secret"`
-	ExpiresAt timetypes.RFC3339 `tfsdk:"expires_at"`
-	LastUsed  types.String      `tfsdk:"last_used"`
+	Secret     types.String      `tfsdk:"secret"`
+	SecretHash types.String      `tfsdk:"secret_hash"`
+	ExpiresAt  timetypes.RFC3339 `tfsdk:"expires_at"`
+	LastUsed   types.String      `tfsdk:"last_used"`
 }
 
 // Framework interfaces
@@ -79,9 +81,14 @@ func (r *ApplicationSecretResource) Schema(ctx context.Context, req resource.Sch
 
 				Attributes: map[string]schema.Attribute{
 					"secret": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired.").Description,
+						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired and the API does not omit the field.").Description,
 						Computed:    true,
 						Sensitive:   true,
+					},
+
+					"secret_hash": schema.StringAttribute{
+						Description: framework.SchemaAttributeDescriptionFromMarkdown("A SHA-256 hash of the previous application secret in `sha256:<hash>` format.").Description,
+						Computed:    true,
 					},
 
 					"expires_at": schema.StringAttribute{
@@ -99,9 +106,14 @@ func (r *ApplicationSecretResource) Schema(ctx context.Context, req resource.Sch
 			},
 
 			"secret": schema.StringAttribute{
-				Description: framework.SchemaAttributeDescriptionFromMarkdown("The application secret used to authenticate to the authorization server.").Description,
+				Description: framework.SchemaAttributeDescriptionFromMarkdown("The application secret used to authenticate to the authorization server. If the API omits or obfuscates the clear value, the planned secret is retained.").Description,
 				Computed:    true,
 				Sensitive:   true,
+			},
+
+			"secret_hash": schema.StringAttribute{
+				Description: framework.SchemaAttributeDescriptionFromMarkdown("A SHA-256 hash of the application secret in `sha256:<hash>` format.").Description,
+				Computed:    true,
 			},
 
 			"regenerate_trigger_values": schema.MapAttribute{
@@ -117,8 +129,8 @@ func (r *ApplicationSecretResource) Schema(ctx context.Context, req resource.Sch
 // ModifyPlan
 func (r *ApplicationSecretResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 
-	// Destruction plan
-	if req.Plan.Raw.IsNull() {
+	// Destruction and creation plans do not have a managed credential hash to compare.
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
 
@@ -141,9 +153,20 @@ func (r *ApplicationSecretResource) ModifyPlan(ctx context.Context, req resource
 
 	for k, v := range planValues {
 		if stateValue, ok := stateValues[k]; ok && (v == types.StringUnknown() || !stateValue.Equal(v)) {
-			resp.RequiresReplace = path.Paths{path.Root("regenerate_trigger_values")}
+			resp.RequiresReplace = append(resp.RequiresReplace, path.Root("regenerate_trigger_values"))
 			break
 		}
+	}
+
+	hashDrift, d := framework.HasCredentialHashDrift(ctx, req.Private)
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if hashDrift {
+		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("secret_hash"))
+		// Refresh can already contain the new backend hash. Plan a newly generated hash so Terraform produces an actual replacement diff.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("secret_hash"), types.StringUnknown())...)
 	}
 
 }
@@ -198,6 +221,7 @@ func (r *ApplicationSecretResource) Create(ctx context.Context, req resource.Cre
 	}
 
 	// Run the API call
+	var updateResponse *management.ApplicationSecret
 	resp.Diagnostics.Append(legacysdk.ParseResponse(
 		ctx,
 
@@ -208,7 +232,7 @@ func (r *ApplicationSecretResource) Create(ctx context.Context, req resource.Cre
 		"UpdateApplicationSecret",
 		legacysdk.DefaultCustomError,
 		sdk.DefaultCreateReadRetryable,
-		nil,
+		&updateResponse,
 	)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -231,11 +255,22 @@ func (r *ApplicationSecretResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	// Create the state to save
+	// Create the state to save. Preserve newly disclosed credentials through a potentially omitted or masked read response.
 	state = plan
+	if updateResponse != nil {
+		resp.Diagnostics.Append(state.toState(updateResponse)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(state.toState(response)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	generatedHash, hasGeneratedHash := updateResponse.GetSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -276,6 +311,12 @@ func (r *ApplicationSecretResource) Read(ctx context.Context, req resource.ReadR
 	// Remove from state if resource is not found
 	if response == nil {
 		resp.State.RemoveResource(ctx)
+		return
+	}
+
+	observedHash, hasObservedHash := response.GetSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordObservedCredentialHash(ctx, resp.Private, data.SecretHash.ValueString(), observedHash, hasObservedHash)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
@@ -329,6 +370,11 @@ func (r *ApplicationSecretResource) Update(ctx context.Context, req resource.Upd
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(state.toState(response)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	generatedHash, hasGeneratedHash := response.GetSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -412,8 +458,16 @@ func (p *ApplicationSecretResourceModel) toState(apiObject *management.Applicati
 	}
 
 	p.EnvironmentId = framework.PingOneResourceIDToTF(*apiObject.GetEnvironment().Id)
-	p.Secret = framework.StringOkToTF(apiObject.GetSecretOk())
-	p.Previous, d = applicationSecretPreviousOkToTF(apiObject.GetPreviousOk())
+	secret, _ := apiObject.GetSecretOk()
+	p.Secret = framework.SecretStringPointerToTF(secret, p.Secret)
+	p.SecretHash = framework.StringOkToTF(apiObject.GetSecretHashOk())
+
+	previousSecret := types.StringNull()
+	if value, ok := p.Previous.Attributes()["secret"].(types.String); ok && !value.IsUnknown() {
+		previousSecret = value
+	}
+	previous, previousOk := apiObject.GetPreviousOk()
+	p.Previous, d = applicationSecretPreviousOkToTF(previous, previousOk, previousSecret)
 	diags.Append(d...)
 
 	return diags

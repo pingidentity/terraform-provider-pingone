@@ -116,6 +116,13 @@ func (r *davinciApplicationSecretResource) Schema(ctx context.Context, req resou
 							stringplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
+					"client_secret_hash": schema.StringAttribute{
+						Description: "A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.",
+						Computed:    true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
 				},
 				Computed: true,
 				PlanModifiers: []planmodifier.Object{
@@ -133,8 +140,8 @@ func (r *davinciApplicationSecretResource) Schema(ctx context.Context, req resou
 
 // Rotate the client secret via RequiresReplace when the trigger values change
 func (r *davinciApplicationSecretResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	// Destruction plan
-	if req.Plan.Raw.IsNull() {
+	// Destruction and creation plans do not have a managed credential hash to compare.
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
 
@@ -157,13 +164,24 @@ func (r *davinciApplicationSecretResource) ModifyPlan(ctx context.Context, req r
 
 	for k, v := range planValues {
 		if stateValue, ok := stateValues[k]; ok && (v == types.StringUnknown() || !stateValue.Equal(v)) {
-			resp.RequiresReplace = path.Paths{path.Root("rotation_trigger_values")}
+			resp.RequiresReplace = append(resp.RequiresReplace, path.Root("rotation_trigger_values"))
 			break
 		}
 	}
+
+	hashDrift, d := framework.HasCredentialHashDrift(ctx, req.Private)
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if hashDrift {
+		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("oauth").AtName("client_secret_hash"))
+		// Refresh can already contain the new backend hash. Plan a newly generated hash so Terraform produces an actual replacement diff.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("oauth").AtName("client_secret_hash"), types.StringUnknown())...)
+	}
 }
 
-func (state *davinciApplicationSecretResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse) diag.Diagnostics {
+func (state *davinciApplicationSecretResourceModel) readClientResponse(response *pingone.DaVinciApplicationResponse, priorClientSecret types.String) diag.Diagnostics {
 	var respDiags, diags diag.Diagnostics
 	// davinci_application_id
 	state.DavinciApplicationId = types.StringValue(response.Id)
@@ -171,10 +189,14 @@ func (state *davinciApplicationSecretResourceModel) readClientResponse(response 
 	state.Id = types.StringValue(response.Id)
 	// oauth
 	oauthAttrTypes := map[string]attr.Type{
-		"client_secret": types.StringType,
+		"client_secret":      types.StringType,
+		"client_secret_hash": types.StringType,
 	}
+	clientSecret := response.Oauth.ClientSecret
+	clientSecretHash := framework.StringOkToTF(response.Oauth.GetClientSecretHashOk())
 	oauthValue, diags := types.ObjectValue(oauthAttrTypes, map[string]attr.Value{
-		"client_secret": types.StringValue(response.Oauth.ClientSecret),
+		"client_secret":      framework.SecretStringPointerToTF(clientSecret, priorClientSecret),
+		"client_secret_hash": clientSecretHash,
 	})
 	respDiags.Append(diags...)
 	state.Oauth = oauthValue
@@ -226,9 +248,15 @@ func (r *davinciApplicationSecretResource) Create(ctx context.Context, req resou
 		return
 	}
 
-	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	// Read response into the model. Rotation must not fall back to a prior secret from the replacement plan.
+	resp.Diagnostics.Append(data.readClientResponse(responseData, types.StringNull())...)
 
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	generatedHash, hasGeneratedHash := responseData.Oauth.GetClientSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordManagedCredentialHash(ctx, resp.Private, generatedHash, hasGeneratedHash)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -288,8 +316,15 @@ func (r *davinciApplicationSecretResource) Read(ctx context.Context, req resourc
 		return
 	}
 
+	priorHash := davinciApplicationStringAttribute(data.Oauth, "client_secret_hash").ValueString()
+	observedHash, hasObservedHash := responseData.Oauth.GetClientSecretHashOk()
+	resp.Diagnostics.Append(framework.RecordObservedCredentialHash(ctx, resp.Private, priorHash, observedHash, hasObservedHash)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Read response into the model
-	resp.Diagnostics.Append(data.readClientResponse(responseData)...)
+	resp.Diagnostics.Append(data.readClientResponse(responseData, davinciApplicationStringAttribute(data.Oauth, "client_secret"))...)
 
 	if resp.Diagnostics.HasError() {
 		return

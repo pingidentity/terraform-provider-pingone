@@ -25,6 +25,7 @@ type ApplicationSecretDataSourceModel struct {
 	ApplicationId pingonetypes.ResourceIDValue `tfsdk:"application_id"`
 	Previous      types.Object                 `tfsdk:"previous"`
 	Secret        types.String                 `tfsdk:"secret"`
+	SecretHash    types.String                 `tfsdk:"secret_hash"`
 }
 
 // Framework interfaces
@@ -63,9 +64,14 @@ func (r *ApplicationSecretDataSource) Schema(ctx context.Context, req datasource
 
 				Attributes: map[string]schema.Attribute{
 					"secret": schema.StringAttribute{
-						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired.").Description,
+						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the previous application secret. This property is returned in the response if the previous secret is not expired. This attribute is null when the API omits or obfuscates the clear value.").Description,
 						Computed:    true,
 						Sensitive:   true,
+					},
+
+					"secret_hash": schema.StringAttribute{
+						Description: framework.SchemaAttributeDescriptionFromMarkdown("A SHA-256 hash of the previous application secret in `sha256:<hash>` format.").Description,
+						Computed:    true,
 					},
 
 					"expires_at": schema.StringAttribute{
@@ -81,9 +87,14 @@ func (r *ApplicationSecretDataSource) Schema(ctx context.Context, req datasource
 			},
 
 			"secret": schema.StringAttribute{
-				Description: framework.SchemaAttributeDescriptionFromMarkdown("The application secret ID used to authenticate to the authorization server. The secret has a minimum length of 64 characters per SHA-512 requirements when using the HS512 algorithm to sign ID tokens using the secret as the key.").Description,
+				Description: framework.SchemaAttributeDescriptionFromMarkdown("The application secret ID used to authenticate to the authorization server. The secret has a minimum length of 64 characters per SHA-512 requirements when using the HS512 algorithm to sign ID tokens using the secret as the key. This attribute is null when the API omits or obfuscates the clear value.").Description,
 				Computed:    true,
 				Sensitive:   true,
+			},
+
+			"secret_hash": schema.StringAttribute{
+				Description: framework.SchemaAttributeDescriptionFromMarkdown("A SHA-256 hash of the application secret in `sha256:<hash>` format.").Description,
+				Computed:    true,
 			},
 		},
 	}
@@ -165,10 +176,14 @@ func (p *ApplicationSecretDataSourceModel) toState(apiObject *management.Applica
 		return diags
 	}
 
-	p.Previous, d = applicationSecretPreviousOkToTF(apiObject.GetPreviousOk())
+	previous, previousOk := apiObject.GetPreviousOk()
+	p.Previous, d = applicationSecretPreviousOkToTF(previous, previousOk, types.StringNull())
 	diags.Append(d...)
 
-	p.Secret = framework.StringOkToTF(apiObject.GetSecretOk())
+	// TODO: Remove this clear-secret compatibility once all APIs withhold secrets on reads.
+	secret, _ := apiObject.GetSecretOk()
+	p.Secret = framework.SecretStringPointerToTF(secret, types.StringNull())
+	p.SecretHash = framework.StringOkToTF(apiObject.GetSecretHashOk())
 
 	return diags
 }

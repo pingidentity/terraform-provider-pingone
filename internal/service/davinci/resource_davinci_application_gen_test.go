@@ -445,8 +445,10 @@ resource "pingone_davinci_application" "%[3]s" {
 func davinciApplication_CheckComputedValuesMinimal(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
 		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "api_key.enabled", "true"),
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "api_key.value"),
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "oauth.client_secret"),
+		resource.TestCheckNoResourceAttr(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "api_key.value"),
+		resource.TestCheckNoResourceAttr(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "oauth.client_secret"),
+		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "id"),
+		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "name", resourceName),
 		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "oauth.grant_types.#", "1"),
 		resource.TestCheckTypeSetElemAttr(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "oauth.grant_types.*", "authorizationCode"),
 		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "oauth.logout_uris.#", "0"),
@@ -460,8 +462,8 @@ func davinciApplication_CheckComputedValuesMinimal(resourceName string) resource
 // Validate any computed values when applying complete HCL
 func davinciApplication_CheckComputedValuesComplete(resourceName string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "api_key.value"),
-		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "oauth.client_secret"),
+		resource.TestCheckResourceAttrSet(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "id"),
+		resource.TestCheckResourceAttr(fmt.Sprintf("pingone_davinci_application.%s", resourceName), "name", resourceName),
 	)
 }
 

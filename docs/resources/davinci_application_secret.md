@@ -31,8 +31,8 @@ resource "time_rotating" "application_secret_rotation_trigger" {
 }
 
 resource "pingone_davinci_application_secret" "application_secret_rotate" {
-  environment_id = var.pingone_environment_id
-  application_id = pingone_davinci_application.my_awesome_application.id
+  environment_id         = var.pingone_environment_id
+  davinci_application_id = pingone_davinci_application.my_awesome_application.id
 
   rotation_trigger_values = {
     "rotation_rfc3339" : time_rotating.application_secret_rotation_trigger.rotation_rfc3339,
@@ -63,6 +63,7 @@ resource "pingone_davinci_application_secret" "application_secret_rotate" {
 Read-Only:
 
 - `client_secret` (String, Sensitive)
+- `client_secret_hash` (String) A SHA-256 hash of the OAuth client secret in `sha256:<hash>` format.
 
 ## Import
 
