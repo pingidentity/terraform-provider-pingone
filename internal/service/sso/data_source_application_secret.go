@@ -177,7 +177,7 @@ func (p *ApplicationSecretDataSourceModel) toState(apiObject *management.Applica
 	}
 
 	previous, previousOk := apiObject.GetPreviousOk()
-	p.Previous, d = applicationSecretPreviousOkToTF(previous, previousOk, types.StringNull())
+	p.Previous, d = applicationSecretPreviousOkToTF(previous, previousOk)
 	diags.Append(d...)
 
 	// TODO: Remove this clear-secret compatibility once all APIs withhold secrets on reads.

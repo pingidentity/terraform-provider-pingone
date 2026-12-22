@@ -26,7 +26,7 @@ var (
 	}
 )
 
-func applicationSecretPreviousOkToTF(apiObject *management.ApplicationSecretPrevious, ok bool, priorSecret types.String) (types.Object, diag.Diagnostics) {
+func applicationSecretPreviousOkToTF(apiObject *management.ApplicationSecretPrevious, ok bool) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if !ok || apiObject == nil {
@@ -35,7 +35,7 @@ func applicationSecretPreviousOkToTF(apiObject *management.ApplicationSecretPrev
 
 	secret, _ := apiObject.GetSecretOk()
 	attributesMap := map[string]attr.Value{
-		"secret":      framework.SecretStringPointerToTF(secret, priorSecret),
+		"secret":      framework.SecretStringPointerToTF(secret, types.StringNull()),
 		"secret_hash": framework.StringOkToTF(apiObject.GetSecretHashOk()),
 		"expires_at":  framework.TimeOkToTF(apiObject.GetExpiresAtOk()),
 		"last_used":   framework.TimeOkToTF(apiObject.GetLastUsedOk()),
