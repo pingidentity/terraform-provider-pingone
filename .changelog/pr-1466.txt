@@ -41,7 +41,3 @@ data-source/pingone_resource_secret: Added computed `secret_hash` and `previous.
 ```release-note:note
 bump `github.com/pingidentity/pingone-go-client` v0.13.2 => v0.14.3
 ```
-
-```release-note:note
-bump `github.com/pingidentity/pingone-go-sdk-legacy/management` v0.87.0 => v0.87.1
-```
