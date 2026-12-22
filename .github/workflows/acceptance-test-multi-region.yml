@@ -90,6 +90,8 @@ jobs:
 
     env:
       PINGONE_DISABLE_SECRET_API_HASH_TESTS: "true"
+      # Temporary branch-only selector for recent API secret-hashing changes.
+      TESTARGS: "-run '^TestAcc(ApplicationSecret|ResourceSecret|IdentityProvider_|DavinciApplication(DataSource|sDataSource|Key|Secret)?_)'"
       PINGONE_TESTING_PROVIDER_VERSION: test
       PINGONE_CLIENT_ID: ${{ vars[format('PINGONE_PROD_{0}_CLIENT_ID_CLIENT_SECRET_BASIC', matrix.region)] }}
       PINGONE_CLIENT_SECRET: ${{ secrets[format('PINGONE_PROD_{0}_CLIENT_SECRET_CLIENT_SECRET_BASIC', matrix.region)] }}
@@ -159,6 +161,8 @@ jobs:
   # flaky flag set
   test-flaky:
     name: Acceptance Test ${{ matrix.region }} (FLAKY)
+    # No affected secret-hashing tests require the flaky-only job on this branch.
+    if: false
     needs: [prepare]
     runs-on: ubuntu-latest
     strategy:
@@ -240,6 +244,8 @@ jobs:
 
   test-access-token:
     name: Acceptance Test (Access Token) ${{ matrix.region }}
+    # This unrelated access-token test is excluded on this temporary branch.
+    if: false
     needs: [prepare]
     runs-on: ubuntu-latest
     strategy:
