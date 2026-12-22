@@ -96,6 +96,10 @@ Required:
 - `client_id` (String) A string that specifies the application client ID from Amazon.
 - `client_secret` (String, Sensitive) A string that specifies the application client secret from Amazon.
 
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Amazon client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+
 
 <a id="nestedatt--apple"></a>
 ### Nested Schema for `apple`
@@ -107,6 +111,10 @@ Required:
 - `key_id` (String) A 10-character string that Apple uses to identify an authentication key.
 - `team_id` (String) A 10-character string that Apple uses to identify teams.
 
+Read-Only:
+
+- `client_secret_signing_key_hash` (String) The SHA-256 fingerprint of the Apple client secret signing key, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+
 
 <a id="nestedatt--facebook"></a>
 ### Nested Schema for `facebook`
@@ -115,6 +123,10 @@ Required:
 
 - `app_id` (String) A string that specifies the application ID from Facebook.
 - `app_secret` (String, Sensitive) A string that specifies the application secret from Facebook.
+
+Read-Only:
+
+- `app_secret_hash` (String) The SHA-256 fingerprint of the Facebook application secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
 
 
 <a id="nestedatt--github"></a>
@@ -125,6 +137,10 @@ Required:
 - `client_id` (String) A string that specifies the application client ID from Github.
 - `client_secret` (String, Sensitive) A string that specifies the application client secret from Github.
 
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Github client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+
 
 <a id="nestedatt--google"></a>
 ### Nested Schema for `google`
@@ -133,6 +149,10 @@ Required:
 
 - `client_id` (String) A string that specifies the application client ID from Google.
 - `client_secret` (String, Sensitive) A string that specifies the application client secret from Google.
+
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Google client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
 
 
 <a id="nestedatt--icon"></a>
@@ -152,6 +172,10 @@ Required:
 - `client_id` (String) A string that specifies the application client ID from LinkedIn.
 - `client_secret` (String, Sensitive) A string that specifies the application client secret from LinkedIn.
 
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the LinkedIn client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+
 
 <a id="nestedatt--linkedin_oidc"></a>
 ### Nested Schema for `linkedin_oidc`
@@ -160,6 +184,10 @@ Required:
 
 - `client_id` (String) A string that specifies the application client ID from LinkedIn.
 - `client_secret` (String, Sensitive) A string that specifies the application client secret from LinkedIn.
+
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the LinkedIn client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
 
 
 <a id="nestedatt--login_button_icon"></a>
@@ -183,6 +211,10 @@ Optional:
 
 - `tenant_id` (String) A string that specifies the tenant ID from Microsoft Entra ID. This property is required if Entra ID is enabled.
 
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Microsoft client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+
 
 <a id="nestedatt--openid_connect"></a>
 ### Nested Schema for `openid_connect`
@@ -204,6 +236,10 @@ Optional:
 - `token_endpoint_auth_method` (String) A string that specifies the OIDC identity provider's token endpoint authentication method.  Options are `CLIENT_SECRET_BASIC`, `CLIENT_SECRET_POST`, `NONE`.  Defaults to `CLIENT_SECRET_BASIC`.
 - `userinfo_endpoint` (String) A string that specifies the OIDC identity provider's userInfo endpoint. This value must be a URL that uses https.
 
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the OIDC client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+
 
 <a id="nestedatt--paypal"></a>
 ### Nested Schema for `paypal`
@@ -213,6 +249,10 @@ Required:
 - `client_environment` (String) A string that specifies the PayPal environment.  Options are `live`, `sandbox`.
 - `client_id` (String) A string that specifies the application ID from Paypal.
 - `client_secret` (String, Sensitive) A string that specifies the application secret from PayPal.
+
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the PayPal client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
 
 
 <a id="nestedatt--saml"></a>
@@ -280,6 +320,10 @@ Required:
 - `client_id` (String) A string that specifies the application client ID from Twitter.
 - `client_secret` (String, Sensitive) A string that specifies the application client secret from Twitter.
 
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Twitter client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
+
 
 <a id="nestedatt--yahoo"></a>
 ### Nested Schema for `yahoo`
@@ -288,6 +332,10 @@ Required:
 
 - `client_id` (String) A string that specifies the application client ID from Yahoo.
 - `client_secret` (String, Sensitive) A string that specifies the application client secret from Yahoo.
+
+Read-Only:
+
+- `client_secret_hash` (String) The SHA-256 fingerprint of the Yahoo client secret, in "sha256:<hash>" format. A mismatch with the last provider-managed fingerprint schedules an update to restore the configured secret, which can overwrite an externally changed secret. The first observed fingerprint establishes a baseline without forcing an update.
 
 ## Import
 

@@ -11,7 +11,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
-	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/pingidentity/pingone-go-sdk-legacy/management"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest"
 	acctestlegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/legacysdk"
@@ -94,8 +93,8 @@ func TestAccResourceSecret_HashDrift(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
-			if os.Getenv("PINGONE_MOCK_SECRET_API_VERSION") != "v2" {
-				t.Skip("requires PINGONE_MOCK_SECRET_API_VERSION=v2")
+			if !hashEnabledSecretTestResponse() {
+				t.Skip("secret API hash behavior tests are disabled with PINGONE_DISABLE_SECRET_API_HASH_TESTS")
 			}
 			acctest.PreCheckNoTestAccFlaky(t)
 			acctest.PreCheckClient(t)
@@ -178,6 +177,8 @@ func TestAccResourceSecret_HashDrift(t *testing.T) {
 func TestAccResourceSecret_Basic(t *testing.T) {
 	t.Parallel()
 
+	beforeImport := make(map[string]string)
+
 	resourceName := acctest.ResourceNameGen()
 	resourceFullName := fmt.Sprintf("pingone_resource_secret.%s", resourceName)
 
@@ -193,6 +194,7 @@ func TestAccResourceSecret_Basic(t *testing.T) {
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
 			secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+			captureSecretImportState(resourceFullName, &beforeImport),
 		),
 	}
 
@@ -210,21 +212,18 @@ func TestAccResourceSecret_Basic(t *testing.T) {
 			fullStep,
 			// Test importing the resource
 			{
-				ResourceName: resourceFullName,
-				ImportStateIdFunc: func() resource.ImportStateIdFunc {
-					return func(s *terraform.State) (string, error) {
-						rs, ok := s.RootModule().Resources[resourceFullName]
-						if !ok {
-							return "", fmt.Errorf("resource not found: %s", resourceFullName)
-						}
-
-						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.Attributes["resource_id"]), nil
-					}
-				}(),
+				ResourceName:      resourceFullName,
+				ImportStateIdFunc: secretImportIDFunc(resourceFullName, "resource_id"),
+				ImportState:       true,
+				ImportStateCheck:  verifySecretImportState(resourceFullName, beforeImport),
+			},
+			{
+				ResourceName:                         resourceFullName,
+				ImportStateIdFunc:                    secretImportIDFunc(resourceFullName, "resource_id"),
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "resource_id",
-				ImportStateVerifyIgnore:              []string{"secret", "previous.secret"},
+				ImportStateVerifyIgnore:              secretImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -232,6 +231,8 @@ func TestAccResourceSecret_Basic(t *testing.T) {
 
 func TestAccResourceSecret_Rotation(t *testing.T) {
 	t.Parallel()
+
+	beforeImport := make(map[string]string)
 
 	resourceName := acctest.ResourceNameGen()
 	resourceFullName := fmt.Sprintf("pingone_resource_secret.%s", resourceName)
@@ -263,15 +264,17 @@ func TestAccResourceSecret_Rotation(t *testing.T) {
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					captureSecretImportState(resourceFullName, &beforeImport),
 				),
 			},
 			{
 				Config: testAccResourceSecretConfig_Rotation2(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
-					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+					previousSecretAcceptanceCheck(resourceFullName),
 					resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					captureSecretImportState(resourceFullName, &beforeImport),
 				),
 			},
 			{
@@ -281,29 +284,27 @@ func TestAccResourceSecret_Rotation(t *testing.T) {
 			{
 				Config: testAccResourceSecretConfig_Rotation2(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
-					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+					previousSecretAcceptanceCheck(resourceFullName),
 					resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					captureSecretImportState(resourceFullName, &beforeImport),
 				),
 			},
 			// Test importing the resource
 			{
-				ResourceName: resourceFullName,
-				ImportStateIdFunc: func() resource.ImportStateIdFunc {
-					return func(s *terraform.State) (string, error) {
-						rs, ok := s.RootModule().Resources[resourceFullName]
-						if !ok {
-							return "", fmt.Errorf("resource not found: %s", resourceFullName)
-						}
-
-						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.Attributes["resource_id"]), nil
-					}
-				}(),
+				ResourceName:      resourceFullName,
+				ImportStateIdFunc: secretImportIDFunc(resourceFullName, "resource_id"),
+				ImportState:       true,
+				ImportStateCheck:  verifySecretImportState(resourceFullName, beforeImport),
+			},
+			{
+				ResourceName:                         resourceFullName,
+				ImportStateIdFunc:                    secretImportIDFunc(resourceFullName, "resource_id"),
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "resource_id",
-				ImportStateVerifyIgnore:              []string{"secret", "previous.secret"},
+				ImportStateVerifyIgnore:              secretImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -343,7 +344,7 @@ func TestAccResourceSecret_PreviousExpiryUpdate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrPair(resourceFullName, "previous.expires_at", timeOffsetFullName, "rfc3339"),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
-					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+					previousSecretAcceptanceCheck(resourceFullName),
 				),
 			},
 			{
@@ -351,7 +352,7 @@ func TestAccResourceSecret_PreviousExpiryUpdate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrPair(resourceFullName, "previous.expires_at", timeOffsetFullName, "rfc3339"),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
-					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+					previousSecretAcceptanceCheck(resourceFullName),
 				),
 			},
 			{

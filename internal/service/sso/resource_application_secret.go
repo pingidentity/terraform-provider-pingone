@@ -76,7 +76,7 @@ func (r *ApplicationSecretResource) Schema(ctx context.Context, req resource.Sch
 			),
 
 			"previous": schema.SingleNestedAttribute{
-				Description: framework.SchemaAttributeDescriptionFromMarkdown("An object that specifies the previous secret, when it expires, and when it was last used.").Description,
+				Description: framework.SchemaAttributeDescriptionFromMarkdown("An object specifying previous-secret retention instructions and metadata returned by the API.").Description,
 				Optional:    true,
 
 				Attributes: map[string]schema.Attribute{
@@ -462,13 +462,14 @@ func (p *ApplicationSecretResourceModel) toState(apiObject *management.Applicati
 	p.Secret = framework.SecretStringPointerToTF(secret, p.Secret)
 	p.SecretHash = framework.StringOkToTF(apiObject.GetSecretHashOk())
 
-	previousSecret := types.StringNull()
-	if value, ok := p.Previous.Attributes()["secret"].(types.String); ok && !value.IsUnknown() {
-		previousSecret = value
-	}
+	priorPrevious := p.Previous
 	previous, previousOk := apiObject.GetPreviousOk()
-	p.Previous, d = applicationSecretPreviousOkToTF(previous, previousOk, previousSecret)
+	p.Previous, d = applicationSecretPreviousOkToTF(previous, previousOk)
 	diags.Append(d...)
+	if !previousOk || previous == nil {
+		p.Previous, d = previousExpiryOnlyToTF(priorPrevious)
+		diags.Append(d...)
+	}
 
 	return diags
 }

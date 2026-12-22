@@ -11,7 +11,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/pingidentity/pingone-go-sdk-legacy/management"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest"
 	acctestlegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/legacysdk"
 	baselegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/service/base/legacysdk"
@@ -19,6 +21,66 @@ import (
 	client "github.com/pingidentity/terraform-provider-pingone/internal/client"
 	"github.com/pingidentity/terraform-provider-pingone/internal/verify"
 )
+
+var identityProviderImportStateVerifyIgnore = []string{
+	"facebook.app_secret",
+	"google.client_secret",
+	"linkedin.client_secret",
+	"linkedin_oidc.client_secret",
+	"yahoo.client_secret",
+	"amazon.client_secret",
+	"twitter.client_secret",
+	"apple.client_secret_signing_key",
+	"paypal.client_secret",
+	"microsoft.client_secret",
+	"github.client_secret",
+	"openid_connect.client_secret",
+}
+
+var identityProviderCredentialHashRegexp = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
+
+func identityProviderCredentialHashCapture(resourceFullName, attributeName string, previousHash *string) resource.TestCheckFunc {
+	return identityProviderCredentialHashCheck(resourceFullName, attributeName, previousHash, nil)
+}
+
+func identityProviderCredentialHashChanged(resourceFullName, attributeName string, previousHash *string) resource.TestCheckFunc {
+	changed := true
+	return identityProviderCredentialHashCheck(resourceFullName, attributeName, previousHash, &changed)
+}
+
+func identityProviderCredentialHashUnchanged(resourceFullName, attributeName string, previousHash *string) resource.TestCheckFunc {
+	unchanged := false
+	return identityProviderCredentialHashCheck(resourceFullName, attributeName, previousHash, &unchanged)
+}
+
+func identityProviderCredentialHashCheck(resourceFullName, attributeName string, previousHash *string, expectedChange *bool) resource.TestCheckFunc {
+	return func(state *terraform.State) error {
+		resourceState, ok := state.RootModule().Resources[resourceFullName]
+		if !ok {
+			return fmt.Errorf("resource not found: %s", resourceFullName)
+		}
+		if !hashEnabledSecretTestResponse() {
+			return nil
+		}
+		currentHash := resourceState.Primary.Attributes[attributeName]
+		if currentHash != "" && !identityProviderCredentialHashRegexp.MatchString(currentHash) {
+			return fmt.Errorf("%s is not a SHA-256 fingerprint", attributeName)
+		}
+		priorHash := *previousHash
+		*previousHash = currentHash
+		// Older APIs may not supply a fingerprint. Do not claim a comparison without both values.
+		if expectedChange == nil || priorHash == "" || currentHash == "" {
+			return nil
+		}
+		if *expectedChange && priorHash == currentHash {
+			return fmt.Errorf("%s did not change", attributeName)
+		}
+		if !*expectedChange && priorHash != currentHash {
+			return fmt.Errorf("%s changed unexpectedly", attributeName)
+		}
+		return nil
+	}
+}
 
 func TestAccIdentityProvider_RemovalDrift(t *testing.T) {
 	t.Parallel()
@@ -252,8 +314,9 @@ func TestAccIdentityProvider_Facebook(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -330,8 +393,107 @@ func TestAccIdentityProvider_Google(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
+			},
+		},
+	})
+}
+
+func TestAccIdentityProvider_CredentialHashDrift(t *testing.T) {
+	t.Parallel()
+
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_identity_provider.%s", resourceName)
+	changedName := fmt.Sprintf("%s-renamed", resourceName)
+	const hashAttribute = "google.client_secret_hash"
+
+	ctx := context.Background()
+	var p1Client *client.Client
+	var environmentID, resourceID, previousHash string
+
+	skipWithoutFingerprint := func() (bool, error) {
+		return !hashEnabledSecretTestResponse() || previousHash == "", nil
+	}
+	hashDriftExpectedPlan := []plancheck.PlanCheck{
+		plancheck.ExpectResourceAction(resourceFullName, plancheck.ResourceActionUpdate),
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			acctest.PreCheckNoTestAccFlaky(t)
+			acctest.PreCheckClient(t)
+			acctest.PreCheckNoBeta(t)
+			p1Client = acctestlegacysdk.PreCheckTestClient(ctx, t)
+		},
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		CheckDestroy:             sso.IdentityProvider_CheckDestroy,
+		ErrorCheck:               acctest.ErrorCheck(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccIdentityProviderConfig_Google1(resourceName, resourceName),
+				Check: resource.ComposeTestCheckFunc(
+					sso.IdentityProvider_GetIDs(resourceFullName, &environmentID, &resourceID),
+					identityProviderCredentialHashCapture(resourceFullName, hashAttribute, &previousHash),
+				),
+			},
+			{
+				Config: testAccIdentityProviderConfig_Google2(resourceName, resourceName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: hashDriftExpectedPlan,
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPtr(resourceFullName, "id", &resourceID),
+					identityProviderCredentialHashChanged(resourceFullName, hashAttribute, &previousHash),
+				),
+			},
+			{
+				Config: testAccIdentityProviderConfig_Google2(resourceName, changedName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: hashDriftExpectedPlan,
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPtr(resourceFullName, "id", &resourceID),
+					identityProviderCredentialHashUnchanged(resourceFullName, hashAttribute, &previousHash),
+				),
+			},
+			{
+				SkipFunc: skipWithoutFingerprint,
+				PreConfig: func() {
+					t.Log("Testing API-backed fingerprint drift restoration")
+					externalIDP := management.IdentityProvider{
+						IdentityProviderClientIDClientSecret: &management.IdentityProviderClientIDClientSecret{
+							Enabled:  false,
+							Name:     changedName,
+							Type:     management.ENUMIDENTITYPROVIDEREXT_GOOGLE,
+							ClientId: "dummyclientid2",
+						},
+					}
+					externalIDP.IdentityProviderClientIDClientSecret.SetClientSecret("unit-only-external-secret-change")
+					_, apiResponse, err := p1Client.API.ManagementAPIClient.IdentityProvidersApi.UpdateIdentityProvider(ctx, environmentID, resourceID).IdentityProvider(externalIDP).Execute()
+					statusCode := 0
+					if apiResponse != nil {
+						statusCode = apiResponse.StatusCode
+					}
+					if err != nil || statusCode != 200 {
+						t.Fatalf("external credential change failed with HTTP status %d", statusCode)
+					}
+				},
+				Config: testAccIdentityProviderConfig_Google2(resourceName, changedName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: hashDriftExpectedPlan,
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPtr(resourceFullName, "id", &resourceID),
+					resource.TestCheckResourceAttr(resourceFullName, "google.client_secret", "dummyclientsecret2"),
+					identityProviderCredentialHashUnchanged(resourceFullName, hashAttribute, &previousHash),
+				),
+			},
+			{
+				SkipFunc:           skipWithoutFingerprint,
+				RefreshState:       true,
+				ExpectNonEmptyPlan: false,
 			},
 		},
 	})
@@ -408,8 +570,9 @@ func TestAccIdentityProvider_LinkedIn(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -486,8 +649,9 @@ func TestAccIdentityProvider_LinkedInOIDC(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -564,8 +728,9 @@ func TestAccIdentityProvider_Yahoo(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -642,8 +807,9 @@ func TestAccIdentityProvider_Amazon(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -720,8 +886,9 @@ func TestAccIdentityProvider_Twitter(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -802,8 +969,9 @@ func TestAccIdentityProvider_Apple(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -882,8 +1050,9 @@ func TestAccIdentityProvider_Paypal(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -961,8 +1130,9 @@ func TestAccIdentityProvider_Microsoft(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -1039,8 +1209,9 @@ func TestAccIdentityProvider_Github(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -1164,8 +1335,9 @@ func TestAccIdentityProvider_OIDC(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -1282,8 +1454,9 @@ func TestAccIdentityProvider_SAML(t *testing.T) {
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 		},
 	})

@@ -40,13 +40,28 @@ type identityProviderResourceModelV0 struct {
 	Saml                     types.List                   `tfsdk:"saml"`
 }
 
-type identityProviderClientIdClientSecretResourceModelV0 identityProviderClientIdClientSecretResourceModelV1
+type identityProviderClientIdClientSecretResourceModelV0 struct {
+	ClientId     types.String `tfsdk:"client_id"`
+	ClientSecret types.String `tfsdk:"client_secret"`
+}
 
-type identityProviderFacebookResourceModelV0 identityProviderFacebookResourceModelV1
+type identityProviderFacebookResourceModelV0 struct {
+	AppId     types.String `tfsdk:"app_id"`
+	AppSecret types.String `tfsdk:"app_secret"`
+}
 
-type identityProviderAppleResourceModelV0 identityProviderAppleResourceModelV1
+type identityProviderAppleResourceModelV0 struct {
+	TeamId                 types.String `tfsdk:"team_id"`
+	KeyId                  types.String `tfsdk:"key_id"`
+	ClientId               types.String `tfsdk:"client_id"`
+	ClientSecretSigningKey types.String `tfsdk:"client_secret_signing_key"`
+}
 
-type identityProviderPaypalResourceModelV0 identityProviderPaypalResourceModelV1
+type identityProviderPaypalResourceModelV0 struct {
+	ClientId          types.String `tfsdk:"client_id"`
+	ClientSecret      types.String `tfsdk:"client_secret"`
+	ClientEnvironment types.String `tfsdk:"client_environment"`
+}
 
 type identityProviderOIDCResourceModelV0 struct {
 	AuthorizationEndpoint   types.String `tfsdk:"authorization_endpoint"`
@@ -529,7 +544,10 @@ func (p *identityProviderResourceModelV0) schemaUpgradeFacebookV0toV1(ctx contex
 			return types.ObjectNull(attributeTypes), diags
 		}
 
-		upgradedStateData := priorStateData[0]
+		upgradedStateData := identityProviderFacebookResourceModelV1{
+			AppId: priorStateData[0].AppId, AppSecret: priorStateData[0].AppSecret,
+			AppSecretHash: types.StringNull(),
+		}
 
 		returnVar, d := types.ObjectValueFrom(ctx, attributeTypes, upgradedStateData)
 		diags.Append(d...)
@@ -559,7 +577,10 @@ func (p *identityProviderResourceModelV0) schemaUpgradeClientIDClientSecretV0toV
 			return types.ObjectNull(attributeTypes), diags
 		}
 
-		upgradedStateData := priorStateData[0]
+		upgradedStateData := identityProviderClientIdClientSecretResourceModelV1{
+			ClientId: priorStateData[0].ClientId, ClientSecret: priorStateData[0].ClientSecret,
+			ClientSecretHash: types.StringNull(),
+		}
 
 		returnVar, d := types.ObjectValueFrom(ctx, attributeTypes, upgradedStateData)
 		diags.Append(d...)
@@ -610,7 +631,11 @@ func (p *identityProviderResourceModelV0) schemaUpgradeAppleV0toV1(ctx context.C
 			return types.ObjectNull(attributeTypes), diags
 		}
 
-		upgradedStateData := priorStateData[0]
+		upgradedStateData := identityProviderAppleResourceModelV1{
+			TeamId: priorStateData[0].TeamId, KeyId: priorStateData[0].KeyId,
+			ClientId: priorStateData[0].ClientId, ClientSecretSigningKey: priorStateData[0].ClientSecretSigningKey,
+			ClientSecretSigningKeyHash: types.StringNull(),
+		}
 
 		returnVar, d := types.ObjectValueFrom(ctx, attributeTypes, upgradedStateData)
 		diags.Append(d...)
@@ -641,7 +666,11 @@ func (p *identityProviderResourceModelV0) schemaUpgradePaypalV0toV1(ctx context.
 			return types.ObjectNull(attributeTypes), diags
 		}
 
-		upgradedStateData := priorStateData[0]
+		upgradedStateData := identityProviderPaypalResourceModelV1{
+			ClientId: priorStateData[0].ClientId, ClientSecret: priorStateData[0].ClientSecret,
+			ClientEnvironment: priorStateData[0].ClientEnvironment,
+			ClientSecretHash:  types.StringNull(),
+		}
 
 		returnVar, d := types.ObjectValueFrom(ctx, attributeTypes, upgradedStateData)
 		diags.Append(d...)
@@ -684,6 +713,7 @@ func (p *identityProviderResourceModelV0) schemaUpgradeOpenIDConnectV0toV1(ctx c
 			AuthorizationEndpoint:   priorStateData[0].AuthorizationEndpoint,
 			ClientId:                priorStateData[0].ClientId,
 			ClientSecret:            priorStateData[0].ClientSecret,
+			ClientSecretHash:        types.StringNull(),
 			DiscoveryEndpoint:       priorStateData[0].DiscoveryEndpoint,
 			Issuer:                  priorStateData[0].Issuer,
 			PkceMethod:              types.StringValue(string(management.ENUMIDENTITYPROVIDERPKCEMETHOD_NONE)),

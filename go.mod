@@ -30,7 +30,7 @@ require (
 	github.com/pingidentity/pingone-go-sdk-legacy v0.18.0
 	github.com/pingidentity/pingone-go-sdk-legacy/authorize v0.10.0
 	github.com/pingidentity/pingone-go-sdk-legacy/credentials v0.15.0
-	github.com/pingidentity/pingone-go-sdk-legacy/management v0.87.1
+	github.com/pingidentity/pingone-go-sdk-legacy/management v0.88.0
 	github.com/pingidentity/pingone-go-sdk-legacy/mfa v0.29.0
 	github.com/pingidentity/pingone-go-sdk-legacy/risk v0.25.0
 	github.com/pingidentity/pingone-go-sdk-legacy/verify v0.14.0

@@ -50,7 +50,7 @@ resource "pingone_resource_secret" "foo" {
 
 ### Optional
 
-- `previous` (Attributes) An object that specifies the previous secret, when it expires, and when it was last used. (see [below for nested schema](#nestedatt--previous))
+- `previous` (Attributes) An object specifying previous-secret retention instructions and metadata returned by the API. (see [below for nested schema](#nestedatt--previous))
 - `regenerate_trigger_values` (Map of String) A meta-argument map of values that, if any values are changed, will force regeneration of the resource secret.  Adding values to and removing values from the map will not trigger a secret regeneration.  This parameter can be used to control time-based rotation using Terraform.
 
 ### Read-Only

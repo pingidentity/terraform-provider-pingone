@@ -64,8 +64,9 @@ type identityProviderResourceModelV1 struct {
 }
 
 type identityProviderClientIdClientSecretResourceModelV1 struct {
-	ClientId     types.String `tfsdk:"client_id"`
-	ClientSecret types.String `tfsdk:"client_secret"`
+	ClientId         types.String `tfsdk:"client_id"`
+	ClientSecret     types.String `tfsdk:"client_secret"`
+	ClientSecretHash types.String `tfsdk:"client_secret_hash"`
 }
 
 type identityProviderLoginButtonIconV1 service.ImageResourceModel
@@ -73,8 +74,9 @@ type identityProviderLoginButtonIconV1 service.ImageResourceModel
 type identityProviderIconV1 service.ImageResourceModel
 
 type identityProviderFacebookResourceModelV1 struct {
-	AppId     types.String `tfsdk:"app_id"`
-	AppSecret types.String `tfsdk:"app_secret"`
+	AppId         types.String `tfsdk:"app_id"`
+	AppSecret     types.String `tfsdk:"app_secret"`
+	AppSecretHash types.String `tfsdk:"app_secret_hash"`
 }
 
 type identityProviderGoogleResourceModelV1 identityProviderClientIdClientSecretResourceModelV1
@@ -88,22 +90,25 @@ type identityProviderAmazonResourceModelV1 identityProviderClientIdClientSecretR
 type identityProviderTwitterResourceModelV1 identityProviderClientIdClientSecretResourceModelV1
 
 type identityProviderAppleResourceModelV1 struct {
-	TeamId                 types.String `tfsdk:"team_id"`
-	KeyId                  types.String `tfsdk:"key_id"`
-	ClientId               types.String `tfsdk:"client_id"`
-	ClientSecretSigningKey types.String `tfsdk:"client_secret_signing_key"`
+	TeamId                     types.String `tfsdk:"team_id"`
+	KeyId                      types.String `tfsdk:"key_id"`
+	ClientId                   types.String `tfsdk:"client_id"`
+	ClientSecretSigningKey     types.String `tfsdk:"client_secret_signing_key"`
+	ClientSecretSigningKeyHash types.String `tfsdk:"client_secret_signing_key_hash"`
 }
 
 type identityProviderPaypalResourceModelV1 struct {
 	ClientId          types.String `tfsdk:"client_id"`
 	ClientSecret      types.String `tfsdk:"client_secret"`
+	ClientSecretHash  types.String `tfsdk:"client_secret_hash"`
 	ClientEnvironment types.String `tfsdk:"client_environment"`
 }
 
 type identityProviderMicrosoftResourceModelV1 struct {
-	ClientId     types.String `tfsdk:"client_id"`
-	ClientSecret types.String `tfsdk:"client_secret"`
-	TenantId     types.String `tfsdk:"tenant_id"`
+	ClientId         types.String `tfsdk:"client_id"`
+	ClientSecret     types.String `tfsdk:"client_secret"`
+	ClientSecretHash types.String `tfsdk:"client_secret_hash"`
+	TenantId         types.String `tfsdk:"tenant_id"`
 }
 
 type identityProviderGithubResourceModelV1 identityProviderClientIdClientSecretResourceModelV1
@@ -113,6 +118,7 @@ type identityProviderOIDCResourceModelV1 struct {
 	AuthorizationEndpoint   types.String `tfsdk:"authorization_endpoint"`
 	ClientId                types.String `tfsdk:"client_id"`
 	ClientSecret            types.String `tfsdk:"client_secret"`
+	ClientSecretHash        types.String `tfsdk:"client_secret_hash"`
 	DiscoveryEndpoint       types.String `tfsdk:"discovery_endpoint"`
 	Issuer                  types.String `tfsdk:"issuer"`
 	PkceMethod              types.String `tfsdk:"pkce_method"`
@@ -157,32 +163,37 @@ type identityProviderSAMLResourceSpSigningKeyModelV1 struct {
 
 var (
 	identityProviderFacebookTFObjectTypes = map[string]attr.Type{
-		"app_id":     types.StringType,
-		"app_secret": types.StringType,
+		"app_id":          types.StringType,
+		"app_secret":      types.StringType,
+		"app_secret_hash": types.StringType,
 	}
 
 	identityProviderClientIDClientSecretTFObjectTypes = map[string]attr.Type{
-		"client_id":     types.StringType,
-		"client_secret": types.StringType,
+		"client_id":          types.StringType,
+		"client_secret":      types.StringType,
+		"client_secret_hash": types.StringType,
 	}
 
 	identityProviderAppleTFObjectTypes = map[string]attr.Type{
-		"team_id":                   types.StringType,
-		"key_id":                    types.StringType,
-		"client_id":                 types.StringType,
-		"client_secret_signing_key": types.StringType,
+		"team_id":                        types.StringType,
+		"key_id":                         types.StringType,
+		"client_id":                      types.StringType,
+		"client_secret_signing_key":      types.StringType,
+		"client_secret_signing_key_hash": types.StringType,
 	}
 
 	identityProviderPaypalTFObjectTypes = map[string]attr.Type{
 		"client_id":          types.StringType,
 		"client_secret":      types.StringType,
+		"client_secret_hash": types.StringType,
 		"client_environment": types.StringType,
 	}
 
 	identityProviderMicrosoftTFObjectTypes = map[string]attr.Type{
-		"client_id":     types.StringType,
-		"client_secret": types.StringType,
-		"tenant_id":     types.StringType,
+		"client_id":          types.StringType,
+		"client_secret":      types.StringType,
+		"client_secret_hash": types.StringType,
+		"tenant_id":          types.StringType,
 	}
 
 	identityProviderOIDCTFObjectTypes = utils.MergeAttributeTypeMapsRtn(
@@ -191,6 +202,7 @@ var (
 			"authorization_endpoint":     types.StringType,
 			"client_id":                  types.StringType,
 			"client_secret":              types.StringType,
+			"client_secret_hash":         types.StringType,
 			"discovery_endpoint":         types.StringType,
 			"issuer":                     types.StringType,
 			"pkce_method":                types.StringType,
@@ -460,6 +472,7 @@ func (r *IdentityProviderResource) Schema(ctx context.Context, req resource.Sche
 							stringvalidator.LengthAtLeast(attrMinLength),
 						},
 					},
+					"app_secret_hash": identityProviderCredentialHashSchemaAttribute("the Facebook application secret"),
 				},
 
 				providerAttributeList,
@@ -530,6 +543,8 @@ func (r *IdentityProviderResource) Schema(ctx context.Context, req resource.Sche
 						},
 					},
 
+					"client_secret_signing_key_hash": identityProviderCredentialHashSchemaAttribute("the Apple client secret signing key"),
+
 					"key_id": schema.StringAttribute{
 						Description: framework.SchemaAttributeDescriptionFromMarkdown("A 10-character string that Apple uses to identify an authentication key.").Description,
 						Required:    true,
@@ -574,6 +589,7 @@ func (r *IdentityProviderResource) Schema(ctx context.Context, req resource.Sche
 							stringvalidator.LengthAtLeast(attrMinLength),
 						},
 					},
+					"client_secret_hash": identityProviderCredentialHashSchemaAttribute("the PayPal client secret"),
 
 					"client_environment": schema.StringAttribute{
 						Description:         paypalClientEnvironmentDescription.Description,
@@ -611,6 +627,7 @@ func (r *IdentityProviderResource) Schema(ctx context.Context, req resource.Sche
 							stringvalidator.LengthAtLeast(attrMinLength),
 						},
 					},
+					"client_secret_hash": identityProviderCredentialHashSchemaAttribute("the Microsoft client secret"),
 
 					"tenant_id": schema.StringAttribute{
 						Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the tenant ID from Microsoft Entra ID. This property is required if Entra ID is enabled.").Description,
@@ -666,6 +683,7 @@ func (r *IdentityProviderResource) Schema(ctx context.Context, req resource.Sche
 								stringvalidator.LengthAtLeast(attrMinLength),
 							},
 						},
+						"client_secret_hash": identityProviderCredentialHashSchemaAttribute("the OIDC client secret"),
 
 						"discovery_endpoint": schema.StringAttribute{
 							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the OIDC identity provider's discovery endpoint. This value must be a URL that uses https.").Description,
@@ -969,6 +987,7 @@ func identityProviderClientIdClientSecretAttributes(idpName string) map[string]s
 				stringvalidator.LengthAtLeast(attrMinLength),
 			},
 		},
+		"client_secret_hash": identityProviderCredentialHashSchemaAttribute(fmt.Sprintf("the %s client secret", idpName)),
 	}
 }
 
@@ -1044,6 +1063,10 @@ func (r *IdentityProviderResource) Create(ctx context.Context, req resource.Crea
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(state.toState(response)...)
+	resp.Diagnostics.Append(identityProviderRecordManagedHash(ctx, resp.Private, response)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -1088,6 +1111,10 @@ func (r *IdentityProviderResource) Read(ctx context.Context, req resource.ReadRe
 	}
 
 	// Save updated data into Terraform state
+	identityProviderRecordObservedHash(ctx, resp, data, response)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(data.toState(response)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -1138,6 +1165,10 @@ func (r *IdentityProviderResource) Update(ctx context.Context, req resource.Upda
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(state.toState(response)...)
+	resp.Diagnostics.Append(identityProviderRecordManagedHash(ctx, resp.Private, response)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -1883,40 +1914,40 @@ func (p *identityProviderResourceModelV1) toState(apiObject *management.Identity
 	diags.Append(d...)
 
 	// The providers
-	p.Facebook, d = identityProviderFacebookToTF(apiObject.IdentityProviderFacebook)
+	p.Facebook, d = identityProviderFacebookToTF(apiObject.IdentityProviderFacebook, p.Facebook)
 	diags.Append(d...)
 
-	p.Google, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, management.ENUMIDENTITYPROVIDEREXT_GOOGLE)
+	p.Google, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, p.Google, management.ENUMIDENTITYPROVIDEREXT_GOOGLE)
 	diags.Append(d...)
 
-	p.LinkedIn, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, management.ENUMIDENTITYPROVIDEREXT_LINKEDIN)
+	p.LinkedIn, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, p.LinkedIn, management.ENUMIDENTITYPROVIDEREXT_LINKEDIN)
 	diags.Append(d...)
 
-	p.LinkedInOIDC, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, management.ENUMIDENTITYPROVIDEREXT_LINKEDIN_OIDC)
+	p.LinkedInOIDC, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, p.LinkedInOIDC, management.ENUMIDENTITYPROVIDEREXT_LINKEDIN_OIDC)
 	diags.Append(d...)
 
-	p.Yahoo, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, management.ENUMIDENTITYPROVIDEREXT_YAHOO)
+	p.Yahoo, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, p.Yahoo, management.ENUMIDENTITYPROVIDEREXT_YAHOO)
 	diags.Append(d...)
 
-	p.Amazon, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, management.ENUMIDENTITYPROVIDEREXT_AMAZON)
+	p.Amazon, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, p.Amazon, management.ENUMIDENTITYPROVIDEREXT_AMAZON)
 	diags.Append(d...)
 
-	p.Twitter, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, management.ENUMIDENTITYPROVIDEREXT_TWITTER)
+	p.Twitter, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, p.Twitter, management.ENUMIDENTITYPROVIDEREXT_TWITTER)
 	diags.Append(d...)
 
-	p.Apple, d = identityProviderAppleToTF(apiObject.IdentityProviderApple)
+	p.Apple, d = identityProviderAppleToTF(apiObject.IdentityProviderApple, p.Apple)
 	diags.Append(d...)
 
-	p.Paypal, d = identityProviderPaypalToTF(apiObject.IdentityProviderPaypal)
+	p.Paypal, d = identityProviderPaypalToTF(apiObject.IdentityProviderPaypal, p.Paypal)
 	diags.Append(d...)
 
-	p.Microsoft, d = identityProviderMicrosoftToTF(apiObject.IdentityProviderMicrosoft)
+	p.Microsoft, d = identityProviderMicrosoftToTF(apiObject.IdentityProviderMicrosoft, p.Microsoft)
 	diags.Append(d...)
 
-	p.Github, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, management.ENUMIDENTITYPROVIDEREXT_GITHUB)
+	p.Github, d = identityProviderClientIDClientSecretToTF(apiObject.IdentityProviderClientIDClientSecret, p.Github, management.ENUMIDENTITYPROVIDEREXT_GITHUB)
 	diags.Append(d...)
 
-	p.OpenIDConnect, d = identityProviderOIDCToTF(apiObject.IdentityProviderOIDC)
+	p.OpenIDConnect, d = identityProviderOIDCToTF(apiObject.IdentityProviderOIDC, p.OpenIDConnect)
 	diags.Append(d...)
 
 	p.Saml, d = identityProviderSAMLToTF(apiObject.IdentityProviderSAML)
@@ -1925,16 +1956,18 @@ func (p *identityProviderResourceModelV1) toState(apiObject *management.Identity
 	return diags
 }
 
-func identityProviderFacebookToTF(idpApiObject *management.IdentityProviderFacebook) (types.Object, diag.Diagnostics) {
+func identityProviderFacebookToTF(idpApiObject *management.IdentityProviderFacebook, priorObject types.Object) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if idpApiObject == nil || idpApiObject.GetType() != management.ENUMIDENTITYPROVIDEREXT_FACEBOOK {
 		return types.ObjectNull(identityProviderFacebookTFObjectTypes), diags
 	}
 
+	appSecret, _ := idpApiObject.GetAppSecretOk()
 	attributesMap := map[string]attr.Value{
-		"app_id":     framework.StringOkToTF(idpApiObject.GetAppIdOk()),
-		"app_secret": framework.StringOkToTF(idpApiObject.GetAppSecretOk()),
+		"app_id":          framework.StringOkToTF(idpApiObject.GetAppIdOk()),
+		"app_secret":      identityProviderSecretToTF(appSecret, priorObject, "app_secret"),
+		"app_secret_hash": framework.StringOkToTF(idpApiObject.GetAppSecretHashOk()),
 	}
 
 	returnVar, d := types.ObjectValue(identityProviderFacebookTFObjectTypes, attributesMap)
@@ -1943,16 +1976,18 @@ func identityProviderFacebookToTF(idpApiObject *management.IdentityProviderFaceb
 	return returnVar, diags
 }
 
-func identityProviderClientIDClientSecretToTF(idpApiObject *management.IdentityProviderClientIDClientSecret, idpType management.EnumIdentityProviderExt) (types.Object, diag.Diagnostics) {
+func identityProviderClientIDClientSecretToTF(idpApiObject *management.IdentityProviderClientIDClientSecret, priorObject types.Object, idpType management.EnumIdentityProviderExt) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if idpApiObject == nil || idpApiObject.GetType() != idpType {
 		return types.ObjectNull(identityProviderClientIDClientSecretTFObjectTypes), diags
 	}
 
+	clientSecret, _ := idpApiObject.GetClientSecretOk()
 	attributesMap := map[string]attr.Value{
-		"client_id":     framework.StringOkToTF(idpApiObject.GetClientIdOk()),
-		"client_secret": framework.StringOkToTF(idpApiObject.GetClientSecretOk()),
+		"client_id":          framework.StringOkToTF(idpApiObject.GetClientIdOk()),
+		"client_secret":      identityProviderSecretToTF(clientSecret, priorObject, "client_secret"),
+		"client_secret_hash": framework.StringOkToTF(idpApiObject.GetClientSecretHashOk()),
 	}
 
 	returnVar, d := types.ObjectValue(identityProviderClientIDClientSecretTFObjectTypes, attributesMap)
@@ -1961,18 +1996,20 @@ func identityProviderClientIDClientSecretToTF(idpApiObject *management.IdentityP
 	return returnVar, diags
 }
 
-func identityProviderAppleToTF(idpApiObject *management.IdentityProviderApple) (types.Object, diag.Diagnostics) {
+func identityProviderAppleToTF(idpApiObject *management.IdentityProviderApple, priorObject types.Object) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if idpApiObject == nil || idpApiObject.GetType() != management.ENUMIDENTITYPROVIDEREXT_APPLE {
 		return types.ObjectNull(identityProviderAppleTFObjectTypes), diags
 	}
 
+	clientSecretSigningKey, _ := idpApiObject.GetClientSecretSigningKeyOk()
 	attributesMap := map[string]attr.Value{
-		"team_id":                   framework.StringOkToTF(idpApiObject.GetTeamIdOk()),
-		"key_id":                    framework.StringOkToTF(idpApiObject.GetKeyIdOk()),
-		"client_id":                 framework.StringOkToTF(idpApiObject.GetClientIdOk()),
-		"client_secret_signing_key": framework.StringOkToTF(idpApiObject.GetClientSecretSigningKeyOk()),
+		"team_id":                        framework.StringOkToTF(idpApiObject.GetTeamIdOk()),
+		"key_id":                         framework.StringOkToTF(idpApiObject.GetKeyIdOk()),
+		"client_id":                      framework.StringOkToTF(idpApiObject.GetClientIdOk()),
+		"client_secret_signing_key":      identityProviderSecretToTF(clientSecretSigningKey, priorObject, "client_secret_signing_key"),
+		"client_secret_signing_key_hash": framework.StringOkToTF(idpApiObject.GetClientSecretSigningKeyHashOk()),
 	}
 
 	returnVar, d := types.ObjectValue(identityProviderAppleTFObjectTypes, attributesMap)
@@ -1981,16 +2018,18 @@ func identityProviderAppleToTF(idpApiObject *management.IdentityProviderApple) (
 	return returnVar, diags
 }
 
-func identityProviderPaypalToTF(idpApiObject *management.IdentityProviderPaypal) (types.Object, diag.Diagnostics) {
+func identityProviderPaypalToTF(idpApiObject *management.IdentityProviderPaypal, priorObject types.Object) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if idpApiObject == nil || idpApiObject.GetType() != management.ENUMIDENTITYPROVIDEREXT_PAYPAL {
 		return types.ObjectNull(identityProviderPaypalTFObjectTypes), diags
 	}
 
+	clientSecret, _ := idpApiObject.GetClientSecretOk()
 	attributesMap := map[string]attr.Value{
 		"client_id":          framework.StringOkToTF(idpApiObject.GetClientIdOk()),
-		"client_secret":      framework.StringOkToTF(idpApiObject.GetClientSecretOk()),
+		"client_secret":      identityProviderSecretToTF(clientSecret, priorObject, "client_secret"),
+		"client_secret_hash": framework.StringOkToTF(idpApiObject.GetClientSecretHashOk()),
 		"client_environment": framework.StringOkToTF(idpApiObject.GetClientEnvironmentOk()),
 	}
 
@@ -2000,17 +2039,19 @@ func identityProviderPaypalToTF(idpApiObject *management.IdentityProviderPaypal)
 	return returnVar, diags
 }
 
-func identityProviderMicrosoftToTF(idpApiObject *management.IdentityProviderMicrosoft) (types.Object, diag.Diagnostics) {
+func identityProviderMicrosoftToTF(idpApiObject *management.IdentityProviderMicrosoft, priorObject types.Object) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if idpApiObject == nil || idpApiObject.GetType() != management.ENUMIDENTITYPROVIDEREXT_MICROSOFT {
 		return types.ObjectNull(identityProviderMicrosoftTFObjectTypes), diags
 	}
 
+	clientSecret, _ := idpApiObject.GetClientSecretOk()
 	attributesMap := map[string]attr.Value{
-		"client_id":     framework.StringOkToTF(idpApiObject.GetClientIdOk()),
-		"client_secret": framework.StringOkToTF(idpApiObject.GetClientSecretOk()),
-		"tenant_id":     framework.StringOkToTF(idpApiObject.GetTenantIdOk()),
+		"client_id":          framework.StringOkToTF(idpApiObject.GetClientIdOk()),
+		"client_secret":      identityProviderSecretToTF(clientSecret, priorObject, "client_secret"),
+		"client_secret_hash": framework.StringOkToTF(idpApiObject.GetClientSecretHashOk()),
+		"tenant_id":          framework.StringOkToTF(idpApiObject.GetTenantIdOk()),
 	}
 
 	returnVar, d := types.ObjectValue(identityProviderMicrosoftTFObjectTypes, attributesMap)
@@ -2019,19 +2060,21 @@ func identityProviderMicrosoftToTF(idpApiObject *management.IdentityProviderMicr
 	return returnVar, diags
 }
 
-func identityProviderOIDCToTF(idpApiObject *management.IdentityProviderOIDC) (types.Object, diag.Diagnostics) {
+func identityProviderOIDCToTF(idpApiObject *management.IdentityProviderOIDC, priorObject types.Object) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if idpApiObject == nil || idpApiObject.GetType() != management.ENUMIDENTITYPROVIDEREXT_OPENID_CONNECT {
 		return types.ObjectNull(identityProviderOIDCTFObjectTypes), diags
 	}
 
+	clientSecret, _ := idpApiObject.GetClientSecretOk()
 	attributesMap := utils.MergeAttributeValueMapsRtn(
 		beta.OIDCBetaToTF(idpApiObject),
 		map[string]attr.Value{
 			"authorization_endpoint":     framework.StringOkToTF(idpApiObject.GetAuthorizationEndpointOk()),
 			"client_id":                  framework.StringOkToTF(idpApiObject.GetClientIdOk()),
-			"client_secret":              framework.StringOkToTF(idpApiObject.GetClientSecretOk()),
+			"client_secret":              identityProviderSecretToTF(clientSecret, priorObject, "client_secret"),
+			"client_secret_hash":         framework.StringOkToTF(idpApiObject.GetClientSecretHashOk()),
 			"discovery_endpoint":         framework.StringOkToTF(idpApiObject.GetDiscoveryEndpointOk()),
 			"issuer":                     framework.StringOkToTF(idpApiObject.GetIssuerOk()),
 			"pkce_method":                framework.EnumOkToTF(idpApiObject.GetPkceMethodOk()),
