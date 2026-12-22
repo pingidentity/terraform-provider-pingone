@@ -59,6 +59,9 @@ func identityProviderCredentialHashCheck(resourceFullName, attributeName string,
 		if !ok {
 			return fmt.Errorf("resource not found: %s", resourceFullName)
 		}
+		if !hashEnabledSecretTestResponse() {
+			return nil
+		}
 		currentHash := resourceState.Primary.Attributes[attributeName]
 		if currentHash != "" && !identityProviderCredentialHashRegexp.MatchString(currentHash) {
 			return fmt.Errorf("%s is not a SHA-256 fingerprint", attributeName)
@@ -411,7 +414,7 @@ func TestAccIdentityProvider_CredentialHashDrift(t *testing.T) {
 	var environmentID, resourceID, previousHash string
 
 	skipWithoutFingerprint := func() (bool, error) {
-		return previousHash == "", nil
+		return !hashEnabledSecretTestResponse() || previousHash == "", nil
 	}
 	hashDriftExpectedPlan := []plancheck.PlanCheck{
 		plancheck.ExpectResourceAction(resourceFullName, plancheck.ResourceActionUpdate),
@@ -1567,16 +1570,6 @@ func TestAccIdentityProvider_BadParameters(t *testing.T) {
 	})
 }
 
-func testAccIdentityProviderEnvironment() string {
-	if environmentID := os.Getenv("PINGONE_IDP_TEST_ENVIRONMENT_ID"); environmentID != "" {
-		return fmt.Sprintf(`
-data "pingone_environment" "general_test" {
-  environment_id = %q
-}`, environmentID)
-	}
-	return acctest.GenericSandboxEnvironment()
-}
-
 func testAccIdentityProviderConfig_NewEnv(environmentName, licenseID, resourceName, name string) string {
 	return fmt.Sprintf(`
 		%[1]s
@@ -1630,7 +1623,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "testclientsecret"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name, image)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name, image)
 }
 
 func testAccIdentityProviderConfig_Minimal(resourceName, name string) string {
@@ -1645,7 +1638,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "testclientsecret"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Facebook1(resourceName, name string) string {
@@ -1660,7 +1653,7 @@ resource "pingone_identity_provider" "%[2]s" {
     app_secret = "dummyappsecret1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Facebook2(resourceName, name string) string {
@@ -1675,7 +1668,7 @@ resource "pingone_identity_provider" "%[2]s" {
     app_secret = "dummyappsecret2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Google1(resourceName, name string) string {
@@ -1690,7 +1683,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Google2(resourceName, name string) string {
@@ -1705,7 +1698,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_LinkedIn1(resourceName, name, linkedInType string) string {
@@ -1720,7 +1713,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name, linkedInType)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name, linkedInType)
 }
 
 func testAccIdentityProviderConfig_LinkedIn2(resourceName, name, linkedInType string) string {
@@ -1735,7 +1728,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name, linkedInType)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name, linkedInType)
 }
 
 func testAccIdentityProviderConfig_Yahoo1(resourceName, name string) string {
@@ -1750,7 +1743,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Yahoo2(resourceName, name string) string {
@@ -1765,7 +1758,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Amazon1(resourceName, name string) string {
@@ -1780,7 +1773,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Amazon2(resourceName, name string) string {
@@ -1795,7 +1788,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Twitter1(resourceName, name string) string {
@@ -1810,7 +1803,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Twitter2(resourceName, name string) string {
@@ -1825,7 +1818,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Apple1(resourceName, name string) string {
@@ -1842,7 +1835,7 @@ resource "pingone_identity_provider" "%[2]s" {
     team_id                   = "dummyteam1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Apple2(resourceName, name string) string {
@@ -1859,7 +1852,7 @@ resource "pingone_identity_provider" "%[2]s" {
     team_id                   = "dummyteam2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Paypal1(resourceName, name string) string {
@@ -1875,7 +1868,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_environment = "sandbox"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Paypal2(resourceName, name string) string {
@@ -1891,7 +1884,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_environment = "live"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Microsoft1(resourceName, name string) string {
@@ -1907,7 +1900,7 @@ resource "pingone_identity_provider" "%[2]s" {
     tenant_id     = "dummytenantid1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Microsoft2(resourceName, name string) string {
@@ -1922,7 +1915,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Github1(resourceName, name string) string {
@@ -1937,7 +1930,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_Github2(resourceName, name string) string {
@@ -1952,7 +1945,7 @@ resource "pingone_identity_provider" "%[2]s" {
     client_secret = "dummyclientsecret2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_OIDCFull(resourceName, name, image string) string {
@@ -1993,7 +1986,7 @@ resource "pingone_identity_provider" "%[2]s" {
     userinfo_endpoint          = "https://www.pingidentity.com/userinfo"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name, image)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name, image)
 }
 
 func testAccIdentityProviderConfig_OIDCMinimal(resourceName, name string) string {
@@ -2013,7 +2006,7 @@ resource "pingone_identity_provider" "%[2]s" {
     token_endpoint         = "https://www.pingidentity.com/token2"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccIdentityProviderConfig_SAMLFull(resourceName, name, pem string) string {
@@ -2070,7 +2063,7 @@ resource "pingone_identity_provider" "%[2]s" {
     slo_response_endpoint = "https://dummy-slo-response-endpoint.pingidentity.com"
     slo_window            = 1
   }
-}`, testAccIdentityProviderEnvironment(), resourceName, name, pem)
+}`, acctest.GenericSandboxEnvironment(), resourceName, name, pem)
 }
 
 func testAccIdentityProviderConfig_SAMLMinimal(resourceName, name, pem string) string {
@@ -2117,5 +2110,5 @@ resource "pingone_identity_provider" "%[2]s" {
     sso_endpoint = "https://www.pingidentity.com/sso1"
   }
 }
-		`, testAccIdentityProviderEnvironment(), resourceName, name, pem)
+		`, acctest.GenericSandboxEnvironment(), resourceName, name, pem)
 }

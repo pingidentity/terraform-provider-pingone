@@ -11,7 +11,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
-	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/pingidentity/pingone-go-sdk-legacy/management"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest"
 	acctestlegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/legacysdk"
@@ -96,8 +95,8 @@ func TestAccApplicationSecret_HashDrift(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
-			if os.Getenv("PINGONE_MOCK_SECRET_API_VERSION") != "v2" {
-				t.Skip("requires PINGONE_MOCK_SECRET_API_VERSION=v2")
+			if !hashEnabledSecretTestResponse() {
+				t.Skip("secret API hash behavior tests are disabled with PINGONE_DISABLE_SECRET_API_HASH_TESTS")
 			}
 			acctest.PreCheckNoTestAccFlaky(t)
 			acctest.PreCheckClient(t)
@@ -180,6 +179,8 @@ func TestAccApplicationSecret_HashDrift(t *testing.T) {
 func TestAccApplicationSecret_Basic(t *testing.T) {
 	t.Parallel()
 
+	beforeImport := make(map[string]string)
+
 	resourceName := acctest.ResourceNameGen()
 	resourceFullName := fmt.Sprintf("pingone_application_secret.%s", resourceName)
 
@@ -195,6 +196,7 @@ func TestAccApplicationSecret_Basic(t *testing.T) {
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
 			resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
 			secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+			captureSecretImportState(resourceFullName, &beforeImport),
 		),
 	}
 
@@ -212,21 +214,18 @@ func TestAccApplicationSecret_Basic(t *testing.T) {
 			fullStep,
 			// Test importing the resource
 			{
-				ResourceName: resourceFullName,
-				ImportStateIdFunc: func() resource.ImportStateIdFunc {
-					return func(s *terraform.State) (string, error) {
-						rs, ok := s.RootModule().Resources[resourceFullName]
-						if !ok {
-							return "", fmt.Errorf("resource not found: %s", resourceFullName)
-						}
-
-						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.Attributes["application_id"]), nil
-					}
-				}(),
+				ResourceName:      resourceFullName,
+				ImportStateIdFunc: secretImportIDFunc(resourceFullName, "application_id"),
+				ImportState:       true,
+				ImportStateCheck:  verifySecretImportState(resourceFullName, beforeImport),
+			},
+			{
+				ResourceName:                         resourceFullName,
+				ImportStateIdFunc:                    secretImportIDFunc(resourceFullName, "application_id"),
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "application_id",
-				ImportStateVerifyIgnore:              []string{"secret", "previous.secret"},
+				ImportStateVerifyIgnore:              secretImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -234,6 +233,8 @@ func TestAccApplicationSecret_Basic(t *testing.T) {
 
 func TestAccApplicationSecret_Rotation(t *testing.T) {
 	t.Parallel()
+
+	beforeImport := make(map[string]string)
 
 	resourceName := acctest.ResourceNameGen()
 	resourceFullName := fmt.Sprintf("pingone_application_secret.%s", resourceName)
@@ -265,15 +266,17 @@ func TestAccApplicationSecret_Rotation(t *testing.T) {
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					captureSecretImportState(resourceFullName, &beforeImport),
 				),
 			},
 			{
 				Config: testAccApplicationSecretConfig_Rotation2(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
-					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+					previousSecretAcceptanceCheck(resourceFullName),
 					resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					captureSecretImportState(resourceFullName, &beforeImport),
 				),
 			},
 			{
@@ -283,29 +286,27 @@ func TestAccApplicationSecret_Rotation(t *testing.T) {
 			{
 				Config: testAccApplicationSecretConfig_Rotation2(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
-					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+					previousSecretAcceptanceCheck(resourceFullName),
 					resource.TestMatchResourceAttr(resourceFullName, "previous.expires_at", verify.RFC3339Regexp),
 					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					captureSecretImportState(resourceFullName, &beforeImport),
 				),
 			},
 			// Test importing the resource
 			{
-				ResourceName: resourceFullName,
-				ImportStateIdFunc: func() resource.ImportStateIdFunc {
-					return func(s *terraform.State) (string, error) {
-						rs, ok := s.RootModule().Resources[resourceFullName]
-						if !ok {
-							return "", fmt.Errorf("resource not found: %s", resourceFullName)
-						}
-
-						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.Attributes["application_id"]), nil
-					}
-				}(),
+				ResourceName:      resourceFullName,
+				ImportStateIdFunc: secretImportIDFunc(resourceFullName, "application_id"),
+				ImportState:       true,
+				ImportStateCheck:  verifySecretImportState(resourceFullName, beforeImport),
+			},
+			{
+				ResourceName:                         resourceFullName,
+				ImportStateIdFunc:                    secretImportIDFunc(resourceFullName, "application_id"),
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "application_id",
-				ImportStateVerifyIgnore:              []string{"secret", "previous.secret"},
+				ImportStateVerifyIgnore:              secretImportStateVerifyIgnore,
 			},
 		},
 	})
@@ -317,6 +318,9 @@ func TestAccApplicationSecret_PreviousExpiryUpdate(t *testing.T) {
 	resourceName := acctest.ResourceNameGen()
 	resourceFullName := fmt.Sprintf("pingone_application_secret.%s", resourceName)
 	timeOffsetFullName := fmt.Sprintf("time_offset.%s", resourceName)
+	applicationFullName := fmt.Sprintf("pingone_application.%s", resourceName)
+
+	var applicationID string
 
 	name := resourceName
 
@@ -336,28 +340,57 @@ func TestAccApplicationSecret_PreviousExpiryUpdate(t *testing.T) {
 		CheckDestroy: sso.ApplicationSecret_CheckDestroy,
 		ErrorCheck:   acctest.ErrorCheck(t),
 		Steps: []resource.TestStep{
-			{
-				Config: testAccApplicationSecretConfig_Full(resourceName, name),
-				Check:  secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
-			},
+			// First generation has no earlier credential to retain, even with configured expiry.
 			{
 				Config: testAccApplicationSecretConfig_PreviousExpiry(resourceName, name, 10),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrPair(resourceFullName, "previous.expires_at", timeOffsetFullName, "rfc3339"),
+					resource.TestCheckResourceAttrWith(applicationFullName, "id", func(value string) error {
+						applicationID = value
+						return nil
+					}),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
-					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+					previousInitialRetentionAcceptanceCheck(resourceFullName),
 				),
 			},
+			// A subsequent rotation retains the current secret and supplies its fingerprint, without cleartext.
 			{
 				Config: testAccApplicationSecretConfig_PreviousExpiry(resourceName, name, 20),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrPair(resourceFullName, "previous.expires_at", timeOffsetFullName, "rfc3339"),
+					resource.TestCheckResourceAttrWith(applicationFullName, "id", func(value string) error {
+						if value != applicationID {
+							return fmt.Errorf("application was replaced during an expiry update")
+						}
+						return nil
+					}),
 					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
-					secretOrHashAcceptanceCheck(resourceFullName, "previous.secret", "previous.secret_hash"),
+					previousRetainedCredentialAcceptanceCheck(resourceFullName),
 				),
 			},
 			{
 				Config:   testAccApplicationSecretConfig_PreviousExpiry(resourceName, name, 20),
+				PlanOnly: true,
+			},
+			// Removing configured retention lets the API omit previous entirely.
+			{
+				Config: testAccApplicationSecretConfig_PreviousExpiryWithoutRetention(resourceName, name),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret"),
+					resource.TestCheckNoResourceAttr(resourceFullName, "previous.secret_hash"),
+					resource.TestCheckNoResourceAttr(resourceFullName, "previous.expires_at"),
+					resource.TestCheckNoResourceAttr(resourceFullName, "previous.last_used"),
+					secretOrHashAcceptanceCheck(resourceFullName, "secret", "secret_hash"),
+					resource.TestCheckResourceAttrWith(applicationFullName, "id", func(value string) error {
+						if value != applicationID {
+							return fmt.Errorf("application was replaced while removing retention")
+						}
+						return nil
+					}),
+				),
+			},
+			{
+				Config:   testAccApplicationSecretConfig_PreviousExpiryWithoutRetention(resourceName, name),
 				PlanOnly: true,
 			},
 		},
@@ -601,6 +634,30 @@ resource "pingone_application_secret" "%[2]s" {
     expires_at = time_offset.%[2]s.rfc3339
   }
 }`, acctest.GenericSandboxEnvironment(), resourceName, name, offsetMinutes)
+}
+
+func testAccApplicationSecretConfig_PreviousExpiryWithoutRetention(resourceName, name string) string {
+	return fmt.Sprintf(`
+		%[1]s
+
+resource "pingone_application" "%[2]s" {
+  environment_id = data.pingone_environment.general_test.id
+  name           = "%[3]s"
+  enabled        = true
+
+  oidc_options = {
+    type                       = "WEB_APP"
+    grant_types                = ["AUTHORIZATION_CODE"]
+    response_types             = ["CODE"]
+    token_endpoint_auth_method = "CLIENT_SECRET_BASIC"
+    redirect_uris              = ["https://www.pingidentity.com"]
+  }
+}
+
+resource "pingone_application_secret" "%[2]s" {
+  environment_id = data.pingone_environment.general_test.id
+  application_id = pingone_application.%[2]s.id
+}`, acctest.GenericSandboxEnvironment(), resourceName, name)
 }
 
 func testAccApplicationSecretConfig_ReplaceTriggerA1(resourceName, name string) string {

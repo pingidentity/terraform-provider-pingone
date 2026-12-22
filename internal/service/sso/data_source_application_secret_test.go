@@ -43,8 +43,8 @@ func TestAccApplicationSecretDataSource_Basic(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestMatchResourceAttr(dataSourceFullName, "environment_id", verify.P1ResourceIDRegexpFullString),
 					resource.TestMatchResourceAttr(dataSourceFullName, "application_id", verify.P1ResourceIDRegexpFullString),
-					secretOrHashAcceptanceCheck(dataSourceFullName, "previous.secret", "previous.secret_hash"),
-					resource.TestMatchResourceAttr(dataSourceFullName, "previous.expires_at", verify.RFC3339Regexp),
+					previousSecretAcceptanceCheck(dataSourceFullName),
+					previousDataSourceExpiryAcceptanceCheck(dataSourceFullName),
 					resource.TestCheckNoResourceAttr(dataSourceFullName, "previous.last_used"),
 					secretOrHashAcceptanceCheck(dataSourceFullName, "secret", "secret_hash"),
 				),
@@ -91,8 +91,8 @@ func TestAccApplicationSecretDataSource_Rotation(t *testing.T) {
 			{
 				Config: testAccApplicationSecretDataSourceConfig_Rotation2(resourceName, name),
 				Check: resource.ComposeTestCheckFunc(
-					secretOrHashAcceptanceCheck(dataSourceFullName, "previous.secret", "previous.secret_hash"),
-					resource.TestMatchResourceAttr(dataSourceFullName, "previous.expires_at", verify.RFC3339Regexp),
+					previousSecretAcceptanceCheck(dataSourceFullName),
+					previousDataSourceExpiryAcceptanceCheck(dataSourceFullName),
 					resource.TestCheckNoResourceAttr(dataSourceFullName, "previous.last_used"),
 					secretOrHashAcceptanceCheck(dataSourceFullName, "secret", "secret_hash"),
 				),
