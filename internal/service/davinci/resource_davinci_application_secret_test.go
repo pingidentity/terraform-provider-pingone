@@ -127,6 +127,7 @@ func TestAccDavinciApplicationSecret_HashDrift(t *testing.T) {
 					}
 					if response == nil {
 						t.Fatal("external DaVinci application secret rotation returned no response")
+						return
 					}
 					hash, ok := response.Oauth.GetClientSecretHashOk()
 					if !ok || hash == nil || *hash == "" {

@@ -127,6 +127,7 @@ func TestAccDavinciApplicationKey_HashDrift(t *testing.T) {
 					}
 					if response == nil {
 						t.Fatal("external DaVinci application API key rotation returned no response")
+						return
 					}
 					hash, ok := response.ApiKey.GetValueHashOk()
 					if !ok || hash == nil || *hash == "" {
