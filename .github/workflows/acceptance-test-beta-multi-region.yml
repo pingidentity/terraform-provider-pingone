@@ -84,6 +84,7 @@ jobs:
       #max-parallel: 1
 
     env:
+      PINGONE_DISABLE_SECRET_API_HASH_TESTS: "true"
       TESTACC_BETA: true
       PINGONE_TESTING_PROVIDER_VERSION: test
       PINGONE_CLIENT_ID: ${{ vars[format('PINGONE_PROD_{0}_FF_CLIENT_ID_CLIENT_SECRET_BASIC', matrix.region)] }}

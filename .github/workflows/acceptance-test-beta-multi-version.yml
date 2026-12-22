@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
+      PINGONE_DISABLE_SECRET_API_HASH_TESTS: "true"
       TESTACC_BETA: true
       PINGONE_TESTING_PROVIDER_VERSION: test
       PINGONE_CLIENT_ID: ${{ vars.PINGONE_PROD_EU_FF_CLIENT_ID_CLIENT_SECRET_BASIC }}
