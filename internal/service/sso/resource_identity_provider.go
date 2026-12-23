@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
@@ -20,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -31,7 +33,6 @@ import (
 	stringvalidatorinternal "github.com/pingidentity/terraform-provider-pingone/internal/framework/stringvalidator"
 	"github.com/pingidentity/terraform-provider-pingone/internal/sdk"
 	"github.com/pingidentity/terraform-provider-pingone/internal/service"
-	"github.com/pingidentity/terraform-provider-pingone/internal/service/sso/helpers/beta"
 	"github.com/pingidentity/terraform-provider-pingone/internal/utils"
 	"github.com/pingidentity/terraform-provider-pingone/internal/verify"
 )
@@ -113,8 +114,22 @@ type identityProviderMicrosoftResourceModelV1 struct {
 
 type identityProviderGithubResourceModelV1 identityProviderClientIdClientSecretResourceModelV1
 
+// Protocol defaults that the Management API echoes when the override is unset.
+// These are deliberately NOT settable via a schema Default: in environments
+// where the PingOne external IdP account linking feature is disabled the API
+// never returns the field, and a static default would be planned and sent to
+// the API regardless.
+const (
+	identityProviderOIDCDefaultExternalIdpAccountLinkingAttribute = "providerAttributes.sub"
+	identityProviderSAMLDefaultExternalIdpAccountLinkingAttribute = "samlAssertion.subject"
+)
+
+type ExternalIdpAccountLinkingAttributeResourceModel struct {
+	ExternalIdpAccountLinkingAttribute types.String `tfsdk:"external_idp_account_linking_attribute"`
+}
+
 type identityProviderOIDCResourceModelV1 struct {
-	beta.ExternalIdpAccountLinkingAttributeResourceModel
+	ExternalIdpAccountLinkingAttributeResourceModel
 	AuthorizationEndpoint   types.String `tfsdk:"authorization_endpoint"`
 	ClientId                types.String `tfsdk:"client_id"`
 	ClientSecret            types.String `tfsdk:"client_secret"`
@@ -130,7 +145,7 @@ type identityProviderOIDCResourceModelV1 struct {
 }
 
 type identityProviderSAMLResourceModelV1 struct {
-	beta.ExternalIdpAccountLinkingAttributeResourceModel
+	ExternalIdpAccountLinkingAttributeResourceModel
 	AuthenticationRequestSigned types.Bool   `tfsdk:"authentication_request_signed"`
 	IdpEntityId                 types.String `tfsdk:"idp_entity_id"`
 	SpEntityId                  types.String `tfsdk:"sp_entity_id"`
@@ -162,6 +177,10 @@ type identityProviderSAMLResourceSpSigningKeyModelV1 struct {
 }
 
 var (
+	ExternalIdpAccountLinkingAttributeTFObjectTypes = map[string]attr.Type{
+		"external_idp_account_linking_attribute": types.StringType,
+	}
+
 	identityProviderFacebookTFObjectTypes = map[string]attr.Type{
 		"app_id":          types.StringType,
 		"app_secret":      types.StringType,
@@ -197,7 +216,7 @@ var (
 	}
 
 	identityProviderOIDCTFObjectTypes = utils.MergeAttributeTypeMapsRtn(
-		beta.ExternalIdpAccountLinkingAttributeTFObjectTypes,
+		ExternalIdpAccountLinkingAttributeTFObjectTypes,
 		map[string]attr.Type{
 			"authorization_endpoint":     types.StringType,
 			"client_id":                  types.StringType,
@@ -215,7 +234,7 @@ var (
 	)
 
 	identityProviderSAMLTFObjectTypes = utils.MergeAttributeTypeMapsRtn(
-		beta.ExternalIdpAccountLinkingAttributeTFObjectTypes,
+		ExternalIdpAccountLinkingAttributeTFObjectTypes,
 		map[string]attr.Type{
 			"authentication_request_signed": types.BoolType,
 			"idp_entity_id":                 types.StringType,
@@ -654,7 +673,7 @@ func (r *IdentityProviderResource) Schema(ctx context.Context, req resource.Sche
 				framework.SchemaAttributeDescriptionFromMarkdown("A single block that specifies options for connectivity to an OpenID Connect compliant identity provider."),
 
 				utils.MergeResourceSchemaAttributeMapsRtn(
-					beta.OIDCResourceSchemaItems(),
+					identityProviderOIDCExternalIdpAccountLinkingSchemaItems(),
 					map[string]schema.Attribute{
 						"authorization_endpoint": schema.StringAttribute{
 							Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the the OIDC identity provider's authorization endpoint. This value must be a URL that uses https.").Description,
@@ -779,7 +798,7 @@ func (r *IdentityProviderResource) Schema(ctx context.Context, req resource.Sche
 				framework.SchemaAttributeDescriptionFromMarkdown("A single block that specifies options for connectivity to a SAML 2.0 compliant identity provider."),
 
 				utils.MergeResourceSchemaAttributeMapsRtn(
-					beta.SAMLResourceSchemaItems(),
+					identityProviderSAMLExternalIdpAccountLinkingSchemaItems(),
 					map[string]schema.Attribute{
 						"authentication_request_signed": schema.BoolAttribute{
 							Description:         samlAuthenticationRequestSignedDescription.Description,
@@ -961,6 +980,54 @@ func identityProviderSchemaAttribute(description framework.SchemaAttributeDescri
 
 		PlanModifiers: []planmodifier.Object{
 			objectplanmodifierinternal.RequiresReplaceIfExistenceChanges(),
+		},
+	}
+}
+
+func identityProviderOIDCExternalIdpAccountLinkingSchemaItems() map[string]schema.Attribute {
+	return map[string]schema.Attribute{
+		"external_idp_account_linking_attribute": schema.StringAttribute{
+			Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the source attribute from the external identity provider that is used to link accounts with PingOne users.  Custom values must be prefixed with `providerAttributes.` (for example, `providerAttributes.email`).  Removing this field from the configuration retains the previously configured value; set the field to `providerAttributes.sub` to restore the default value.").DefaultValue(identityProviderOIDCDefaultExternalIdpAccountLinkingAttribute).Description,
+			Optional:    true,
+			Computed:    true,
+
+			// The API rejects PUT requests that omit the attribute once it has been
+			// set, so the stored value must be carried through on updates (including
+			// when the field is removed from the configuration).
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.UseStateForUnknown(),
+			},
+
+			Validators: []validator.String{
+				stringvalidator.RegexMatches(
+					regexp.MustCompile(`^providerAttributes\..+$`),
+					"External identity provider account linking attribute must be prefixed with `providerAttributes.` (for example, `providerAttributes.sub`).",
+				),
+			},
+		},
+	}
+}
+
+func identityProviderSAMLExternalIdpAccountLinkingSchemaItems() map[string]schema.Attribute {
+	return map[string]schema.Attribute{
+		"external_idp_account_linking_attribute": schema.StringAttribute{
+			Description: framework.SchemaAttributeDescriptionFromMarkdown("A string that specifies the source attribute from the external identity provider that is used to link accounts with PingOne users.  Custom values must be prefixed with `providerAttributes.` (for example, `providerAttributes.email`).  Removing this field from the configuration retains the previously configured value; set the field to `samlAssertion.subject` to restore the default value.").DefaultValue(identityProviderSAMLDefaultExternalIdpAccountLinkingAttribute).Description,
+			Optional:    true,
+			Computed:    true,
+
+			// The API rejects PUT requests that omit the attribute once it has been
+			// set, so the stored value must be carried through on updates (including
+			// when the field is removed from the configuration).
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.UseStateForUnknown(),
+			},
+
+			Validators: []validator.String{
+				stringvalidator.RegexMatches(
+					regexp.MustCompile(`^(samlAssertion\.subject|providerAttributes\..+)$`),
+					"External identity provider account linking attribute must be prefixed with `providerAttributes.` (for example, `providerAttributes.email`), or set to the default `samlAssertion.subject`.",
+				),
+			},
 		},
 	}
 }
@@ -1688,7 +1755,7 @@ func (p *identityProviderResourceModelV1) expand(ctx context.Context) (*manageme
 			idpData.SetUserInfoEndpoint(plan.UserinfoEndpoint.ValueString())
 		}
 
-		beta.AddOIDCBeta(&idpData, plan.ExternalIdpAccountLinkingAttributeResourceModel)
+		identityProviderOIDCAddExternalIdpAccountLinking(&idpData, plan.ExternalIdpAccountLinkingAttributeResourceModel)
 
 		data.IdentityProviderOIDC = &idpData
 		processedCount += 1
@@ -1789,7 +1856,7 @@ func (p *identityProviderResourceModelV1) expand(ctx context.Context) (*manageme
 			idpData.SetSloWindow(plan.SloWindow.ValueInt32())
 		}
 
-		beta.AddSAMLBeta(&idpData, plan.ExternalIdpAccountLinkingAttributeResourceModel)
+		identityProviderSAMLAddExternalIdpAccountLinking(&idpData, plan.ExternalIdpAccountLinkingAttributeResourceModel)
 
 		data.IdentityProviderSAML = &idpData
 		processedCount += 1
@@ -1859,6 +1926,38 @@ func (p *identityProviderSAMLResourceSpSigningModelV1) expand(ctx context.Contex
 	}
 
 	return data, diags
+}
+
+// identityProviderOIDCAddExternalIdpAccountLinking sets the account linking attribute on the API object.  The value
+// is always sent when known, including the protocol default (the API accepts
+// explicit default values, and rejects PUT requests that omit the attribute
+// once an override has been set).
+func identityProviderOIDCAddExternalIdpAccountLinking(data *management.IdentityProviderOIDC, plan ExternalIdpAccountLinkingAttributeResourceModel) {
+	if !plan.ExternalIdpAccountLinkingAttribute.IsNull() && !plan.ExternalIdpAccountLinkingAttribute.IsUnknown() {
+		data.SetExternalIdpAccountLinkingAttribute(plan.ExternalIdpAccountLinkingAttribute.ValueString())
+	}
+}
+
+// identityProviderSAMLAddExternalIdpAccountLinking sets the account linking attribute on the API object.  The value
+// is always sent when known, including the protocol default (the API accepts
+// explicit default values, and rejects PUT requests that omit the attribute
+// once an override has been set).
+func identityProviderSAMLAddExternalIdpAccountLinking(data *management.IdentityProviderSAML, plan ExternalIdpAccountLinkingAttributeResourceModel) {
+	if !plan.ExternalIdpAccountLinkingAttribute.IsNull() && !plan.ExternalIdpAccountLinkingAttribute.IsUnknown() {
+		data.SetExternalIdpAccountLinkingAttribute(plan.ExternalIdpAccountLinkingAttribute.ValueString())
+	}
+}
+
+func identityProviderOIDCExternalIdpAccountLinkingToTF(apiObject *management.IdentityProviderOIDC) map[string]attr.Value {
+	return map[string]attr.Value{
+		"external_idp_account_linking_attribute": framework.StringOkToTF(apiObject.GetExternalIdpAccountLinkingAttributeOk()),
+	}
+}
+
+func identityProviderSAMLExternalIdpAccountLinkingToTF(apiObject *management.IdentityProviderSAML) map[string]attr.Value {
+	return map[string]attr.Value{
+		"external_idp_account_linking_attribute": framework.StringOkToTF(apiObject.GetExternalIdpAccountLinkingAttributeOk()),
+	}
 }
 
 func (p *identityProviderResourceModelV1) toState(apiObject *management.IdentityProvider) diag.Diagnostics {
@@ -2069,7 +2168,7 @@ func identityProviderOIDCToTF(idpApiObject *management.IdentityProviderOIDC, pri
 
 	clientSecret, _ := idpApiObject.GetClientSecretOk()
 	attributesMap := utils.MergeAttributeValueMapsRtn(
-		beta.OIDCBetaToTF(idpApiObject),
+		identityProviderOIDCExternalIdpAccountLinkingToTF(idpApiObject),
 		map[string]attr.Value{
 			"authorization_endpoint":     framework.StringOkToTF(idpApiObject.GetAuthorizationEndpointOk()),
 			"client_id":                  framework.StringOkToTF(idpApiObject.GetClientIdOk()),
@@ -2112,7 +2211,7 @@ func identityProviderSAMLToTF(idpApiObject *management.IdentityProviderSAML) (ty
 	}
 
 	attributesMap := utils.MergeAttributeValueMapsRtn(
-		beta.SAMLBetaToTF(idpApiObject),
+		identityProviderSAMLExternalIdpAccountLinkingToTF(idpApiObject),
 		map[string]attr.Value{
 			"authentication_request_signed": framework.BoolOkToTF(idpApiObject.GetAuthnRequestSignedOk()),
 			"idp_entity_id":                 framework.StringOkToTF(idpApiObject.GetIdpEntityIdOk()),
