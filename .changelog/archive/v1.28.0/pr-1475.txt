@@ -1,0 +1,3 @@
+```release-note:enhancement
+resource/pingone_identity_provider: Added support for `openid_connect.external_idp_account_linking_attribute` and `saml.external_idp_account_linking_attribute`.
+```
