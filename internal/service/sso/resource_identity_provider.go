@@ -1928,20 +1928,12 @@ func (p *identityProviderSAMLResourceSpSigningModelV1) expand(ctx context.Contex
 	return data, diags
 }
 
-// identityProviderOIDCAddExternalIdpAccountLinking sets the account linking attribute on the API object.  The value
-// is always sent when known, including the protocol default (the API accepts
-// explicit default values, and rejects PUT requests that omit the attribute
-// once an override has been set).
 func identityProviderOIDCAddExternalIdpAccountLinking(data *management.IdentityProviderOIDC, plan ExternalIdpAccountLinkingAttributeResourceModel) {
 	if !plan.ExternalIdpAccountLinkingAttribute.IsNull() && !plan.ExternalIdpAccountLinkingAttribute.IsUnknown() {
 		data.SetExternalIdpAccountLinkingAttribute(plan.ExternalIdpAccountLinkingAttribute.ValueString())
 	}
 }
 
-// identityProviderSAMLAddExternalIdpAccountLinking sets the account linking attribute on the API object.  The value
-// is always sent when known, including the protocol default (the API accepts
-// explicit default values, and rejects PUT requests that omit the attribute
-// once an override has been set).
 func identityProviderSAMLAddExternalIdpAccountLinking(data *management.IdentityProviderSAML, plan ExternalIdpAccountLinkingAttributeResourceModel) {
 	if !plan.ExternalIdpAccountLinkingAttribute.IsNull() && !plan.ExternalIdpAccountLinkingAttribute.IsUnknown() {
 		data.SetExternalIdpAccountLinkingAttribute(plan.ExternalIdpAccountLinkingAttribute.ValueString())
