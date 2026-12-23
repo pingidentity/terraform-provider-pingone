@@ -14,6 +14,7 @@
 - resource/pingone_resource_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Preserve cleartext returned by initial rotation and usable prior values during later omitted or asterisk-obfuscated responses. Require replacement and regeneration when the API reports a different current credential fingerprint.
 - data-source/pingone_resource_secret: Added computed `secret_hash` and `previous.secret_hash` attributes for V2 secret responses. Return null current and previous clear secrets when values are omitted or asterisk-obfuscated.
 - resource/pingone_identity_provider: Added computed `client_secret_hash`, `app_secret_hash`, and `client_secret_signing_key_hash` for applicable identity provider blocks. Preserve configured secrets when API responses omit or obfuscate clear values, and compare later API fingerprints against the managed baseline to detect drift.
+- resource/pingone_identity_provider: Added support for `openid_connect.external_idp_account_linking_attribute` and `saml.external_idp_account_linking_attribute`.
 
 ### NOTES
 
