@@ -17,6 +17,7 @@ import (
 	legacymfa "github.com/pingidentity/pingone-go-sdk-legacy/mfa"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest"
 	acctestlegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/legacysdk"
+	"github.com/pingidentity/terraform-provider-pingone/internal/acctest/service/base"
 	baselegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/service/base/legacysdk"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest/service/mfa"
 	client "github.com/pingidentity/terraform-provider-pingone/internal/client"
@@ -119,25 +120,12 @@ func TestAccFIDO2Policy_DefaultPreserved(t *testing.T) {
 	resourceName := acctest.ResourceNameGen()
 	resourceFullName := fmt.Sprintf("pingone_mfa_fido2_policy.%s", resourceName)
 	environmentName := acctest.ResourceNameGenEnvironment()
-	name := resourceName
+	environmentFullName := fmt.Sprintf("pingone_environment.%s", environmentName)
 	licenseID := os.Getenv("PINGONE_LICENSE_ID")
 
-	var environmentID, fido2PolicyID, previousDefaultPolicyID string
+	var environmentID, fido2PolicyID string
 	var p1Client *client.Client
 	ctx := context.Background()
-
-	defer func() {
-		if !t.Failed() || environmentID == "" || previousDefaultPolicyID == "" || p1Client == nil {
-			return
-		}
-
-		if err := testAccFIDO2PolicySetDefault(ctx, p1Client.API.MFAAPIClient, environmentID, previousDefaultPolicyID); err != nil {
-			t.Errorf("Failed to restore the original default policy after test failure: %v", err)
-		}
-		if _, err := p1Client.API.ManagementAPIClient.EnvironmentsApi.DeleteEnvironment(ctx, environmentID).Execute(); err != nil {
-			t.Errorf("Failed to delete the temporary environment after test failure: %v", err)
-		}
-	}()
 
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
@@ -152,40 +140,38 @@ func TestAccFIDO2Policy_DefaultPreserved(t *testing.T) {
 		ErrorCheck:               acctest.ErrorCheck(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, ""),
-				Check: resource.ComposeTestCheckFunc(
-					mfa.FIDO2Policy_GetIDs(resourceFullName, &environmentID, &fido2PolicyID),
-					func(_ *terraform.State) error {
-						previousDefaultPolicyID = testAccFIDO2PolicyCurrentDefaultID(ctx, p1Client.API.MFAAPIClient, t, environmentID, fido2PolicyID)
-						return nil
-					},
-					resource.TestCheckResourceAttr(resourceFullName, "default", "false"),
-				),
+				Config: acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID),
+				Check:  base.Environment_GetIDs(environmentFullName, &environmentID),
 			},
 			{
-				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, "Non-default update"),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceFullName, "default", "false"),
-					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &fido2PolicyID, false),
-					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &previousDefaultPolicyID, true),
-				),
-			},
-			{
-				// Terraform exposes default as Computed-only, so arrange default selection through the API.
 				PreConfig: func() {
-					if err := testAccFIDO2PolicySetDefault(ctx, p1Client.API.MFAAPIClient, environmentID, fido2PolicyID); err != nil {
-						t.Fatal(err)
-					}
+					fido2PolicyID = testAccFIDO2PolicyDefaultPolicyID(ctx, p1Client.API.MFAAPIClient, t, environmentID)
 				},
-				RefreshState: true,
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceFullName, "default", "true"),
-					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &fido2PolicyID, true),
-				),
+				Config:       testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, resourceName, ""),
+				ResourceName: resourceFullName,
+				ImportState:  true,
+				ImportStateIdFunc: func(_ *terraform.State) (string, error) {
+					if environmentID == "" || fido2PolicyID == "" {
+						return "", fmt.Errorf("environment and default FIDO2 policy IDs must be available for import")
+					}
+					return fmt.Sprintf("%s/%s", environmentID, fido2PolicyID), nil
+				},
+				ImportStatePersist: true,
+				ImportStateCheck: func(states []*terraform.InstanceState) error {
+					for _, state := range states {
+						if state.ID != fido2PolicyID {
+							continue
+						}
+						if state.Attributes["default"] != "true" {
+							return fmt.Errorf("expected imported default=true, got %q", state.Attributes["default"])
+						}
+						return nil
+					}
+					return fmt.Errorf("default FIDO2 policy %q was not found in imported state", fido2PolicyID)
+				},
 			},
-			testAccFIDO2PolicyImportStateStep(resourceFullName),
 			{
-				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, "Default state preserved"),
+				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, resourceName, "Default state preserved"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("default"), knownvalue.Bool(true)),
@@ -198,18 +184,9 @@ func TestAccFIDO2Policy_DefaultPreserved(t *testing.T) {
 				),
 			},
 			{
-				Config:             testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, "Default state preserved"),
+				Config:             testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, resourceName, "Default state preserved"),
 				ExpectNonEmptyPlan: false,
 				Check:              testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &fido2PolicyID, true),
-			},
-			{
-				PreConfig: func() {
-					if err := testAccFIDO2PolicySetDefault(ctx, p1Client.API.MFAAPIClient, environmentID, previousDefaultPolicyID); err != nil {
-						t.Fatal(err)
-					}
-				},
-				Config:  testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, "Default state preserved"),
-				Destroy: true,
 			},
 		},
 	})
@@ -518,7 +495,7 @@ func TestAccFIDO2Policy_BadParameters(t *testing.T) {
 	})
 }
 
-func testAccFIDO2PolicyCurrentDefaultID(ctx context.Context, apiClient *legacymfa.APIClient, t *testing.T, environmentID, excludedPolicyID string) string {
+func testAccFIDO2PolicyDefaultPolicyID(ctx context.Context, apiClient *legacymfa.APIClient, t *testing.T, environmentID string) string {
 	t.Helper()
 
 	response, _, err := apiClient.FIDO2PolicyApi.ReadFIDO2Policies(ctx, environmentID).ExecuteInitialPage()
@@ -535,45 +512,13 @@ func testAccFIDO2PolicyCurrentDefaultID(ctx context.Context, apiClient *legacymf
 	}
 
 	for _, policy := range embedded.GetFido2Policies() {
-		if policy.GetDefault() && policy.GetId() != "" && policy.GetId() != excludedPolicyID {
+		if policy.GetDefault() && policy.GetId() != "" {
 			return policy.GetId()
 		}
 	}
 
 	t.Fatal("No existing default FIDO2 policy was found")
 	return ""
-}
-
-func testAccFIDO2PolicySetDefault(ctx context.Context, apiClient *legacymfa.APIClient, environmentID, policyID string) error {
-	if policyID == "" {
-		return fmt.Errorf("default FIDO2 policy ID cannot be empty")
-	}
-
-	policy, _, err := apiClient.FIDO2PolicyApi.ReadOneFIDO2Policy(ctx, environmentID, policyID).Execute()
-	if err != nil {
-		return fmt.Errorf("failed to read FIDO2 policy before selecting it as default: %w", err)
-	}
-	if policy == nil {
-		return fmt.Errorf("FIDO2 policy read returned an empty response")
-	}
-
-	policy.Links = nil
-	policy.Id = nil
-	policy.Environment = nil
-	policy.CreatedAt = nil
-	policy.UpdatedAt = nil
-	policy.DeviceAuthenticationPolicies = nil
-	policy.SetDefault(true)
-
-	updated, _, err := apiClient.FIDO2PolicyApi.UpdateFIDO2Policy(ctx, environmentID, policyID).FIDO2Policy(*policy).Execute()
-	if err != nil {
-		return fmt.Errorf("failed to select the test FIDO2 policy as default: %w", err)
-	}
-	if updated == nil || !updated.GetDefault() {
-		return fmt.Errorf("the test FIDO2 policy was not selected as default")
-	}
-
-	return nil
 }
 
 func testAccFIDO2PolicyCheckRemoteDefault(ctx context.Context, p1Client **client.Client, environmentID, policyID *string, expectedDefault bool) resource.TestCheckFunc {
