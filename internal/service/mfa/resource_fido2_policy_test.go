@@ -10,11 +10,13 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	legacymfa "github.com/pingidentity/pingone-go-sdk-legacy/mfa"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest"
 	acctestlegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/legacysdk"
-	"github.com/pingidentity/terraform-provider-pingone/internal/acctest/service/base"
 	baselegacysdk "github.com/pingidentity/terraform-provider-pingone/internal/acctest/service/base/legacysdk"
 	"github.com/pingidentity/terraform-provider-pingone/internal/acctest/service/mfa"
 	client "github.com/pingidentity/terraform-provider-pingone/internal/client"
@@ -64,7 +66,7 @@ func TestAccFIDO2Policy_RemovalDrift(t *testing.T) {
 			},
 			// Test removal of the environment
 			{
-				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name),
+				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, ""),
 				Check:  mfa.FIDO2Policy_GetIDs(resourceFullName, &environmentID, &fido2PolicyID),
 			},
 			{
@@ -102,7 +104,7 @@ func TestAccFIDO2Policy_NewEnv(t *testing.T) {
 		ErrorCheck:               acctest.ErrorCheck(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name),
+				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, ""),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestMatchResourceAttr(resourceFullName, "id", verify.P1ResourceIDRegexpFullString),
 				),
@@ -111,29 +113,31 @@ func TestAccFIDO2Policy_NewEnv(t *testing.T) {
 	})
 }
 
-func TestAccFIDO2Policy_GeneratedPoliciesDefaultPreserved(t *testing.T) {
+func TestAccFIDO2Policy_DefaultPreserved(t *testing.T) {
 	t.Parallel()
 
+	resourceName := acctest.ResourceNameGen()
+	resourceFullName := fmt.Sprintf("pingone_mfa_fido2_policy.%s", resourceName)
 	environmentName := acctest.ResourceNameGenEnvironment()
-	environmentFullName := fmt.Sprintf("pingone_environment.%s", environmentName)
-	passkeysResourceName := fmt.Sprintf("pingone_mfa_fido2_policy.%s_passkeys", environmentName)
-	securityKeysResourceName := fmt.Sprintf("pingone_mfa_fido2_policy.%s_security_keys", environmentName)
-
+	name := resourceName
 	licenseID := os.Getenv("PINGONE_LICENSE_ID")
 
-	var environmentID, passkeysPolicyID, securityKeysPolicyID string
-
+	var environmentID, fido2PolicyID, previousDefaultPolicyID string
 	var p1Client *client.Client
 	ctx := context.Background()
 
-	discoverGeneratedPolicies := func() {
-		if environmentID == "" {
-			t.Fatal("Cannot discover generated FIDO2 policies before the test environment ID is available")
+	defer func() {
+		if !t.Failed() || environmentID == "" || previousDefaultPolicyID == "" || p1Client == nil {
+			return
 		}
 
-		passkeysPolicyID = testAccFIDO2PolicyGeneratedPolicyID(ctx, p1Client.API.MFAAPIClient, t, environmentID, "Passkeys", true)
-		securityKeysPolicyID = testAccFIDO2PolicyGeneratedPolicyID(ctx, p1Client.API.MFAAPIClient, t, environmentID, "Security Keys", false)
-	}
+		if err := testAccFIDO2PolicySetDefault(ctx, p1Client.API.MFAAPIClient, environmentID, previousDefaultPolicyID); err != nil {
+			t.Errorf("Failed to restore the original default policy after test failure: %v", err)
+		}
+		if _, err := p1Client.API.ManagementAPIClient.EnvironmentsApi.DeleteEnvironment(ctx, environmentID).Execute(); err != nil {
+			t.Errorf("Failed to delete the temporary environment after test failure: %v", err)
+		}
+	}()
 
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
@@ -148,59 +152,64 @@ func TestAccFIDO2Policy_GeneratedPoliciesDefaultPreserved(t *testing.T) {
 		ErrorCheck:               acctest.ErrorCheck(t),
 		Steps: []resource.TestStep{
 			{
-				Config: acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID),
-				Check:  base.Environment_GetIDs(environmentFullName, &environmentID),
-			},
-			{
-				PreConfig:          discoverGeneratedPolicies,
-				Config:             testAccFIDO2PolicyConfig_GeneratedPasskeys(environmentName, licenseID, "Generated Passkeys policy"),
-				ResourceName:       passkeysResourceName,
-				ImportState:        true,
-				ImportStateIdFunc:  testAccFIDO2PolicyGeneratedImportID(&environmentID, &passkeysPolicyID),
-				ImportStatePersist: true,
+				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, ""),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(passkeysResourceName, "default", "true"),
+					mfa.FIDO2Policy_GetIDs(resourceFullName, &environmentID, &fido2PolicyID),
+					func(_ *terraform.State) error {
+						previousDefaultPolicyID = testAccFIDO2PolicyCurrentDefaultID(ctx, p1Client.API.MFAAPIClient, t, environmentID, fido2PolicyID)
+						return nil
+					},
+					resource.TestCheckResourceAttr(resourceFullName, "default", "false"),
 				),
 			},
 			{
-				Config: testAccFIDO2PolicyConfig_GeneratedPasskeys(environmentName, licenseID, "Updated generated Passkeys policy"),
+				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, "Non-default update"),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(passkeysResourceName, "description", "Updated generated Passkeys policy"),
-					resource.TestCheckResourceAttr(passkeysResourceName, "default", "true"),
-					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &passkeysPolicyID, true),
+					resource.TestCheckResourceAttr(resourceFullName, "default", "false"),
+					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &fido2PolicyID, false),
+					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &previousDefaultPolicyID, true),
 				),
 			},
 			{
-				Config:             testAccFIDO2PolicyConfig_GeneratedPasskeys(environmentName, licenseID, "Updated generated Passkeys policy"),
+				// Terraform exposes default as Computed-only, so arrange default selection through the API.
+				PreConfig: func() {
+					if err := testAccFIDO2PolicySetDefault(ctx, p1Client.API.MFAAPIClient, environmentID, fido2PolicyID); err != nil {
+						t.Fatal(err)
+					}
+				},
+				RefreshState: true,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceFullName, "default", "true"),
+					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &fido2PolicyID, true),
+				),
+			},
+			testAccFIDO2PolicyImportStateStep(resourceFullName),
+			{
+				Config: testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, "Default state preserved"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("default"), knownvalue.Bool(true)),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceFullName, "description", "Default state preserved"),
+					resource.TestCheckResourceAttr(resourceFullName, "default", "true"),
+					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &fido2PolicyID, true),
+				),
+			},
+			{
+				Config:             testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, "Default state preserved"),
 				ExpectNonEmptyPlan: false,
-				Check:              testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &passkeysPolicyID, true),
+				Check:              testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &fido2PolicyID, true),
 			},
 			{
-				Config:             testAccFIDO2PolicyConfig_GeneratedSecurityKeys(environmentName, licenseID, "Generated Security Keys policy"),
-				ResourceName:       securityKeysResourceName,
-				ImportState:        true,
-				ImportStateIdFunc:  testAccFIDO2PolicyGeneratedImportID(&environmentID, &securityKeysPolicyID),
-				ImportStatePersist: true,
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(securityKeysResourceName, "default", "false"),
-				),
-			},
-			{
-				Config: testAccFIDO2PolicyConfig_GeneratedSecurityKeys(environmentName, licenseID, "Updated generated Security Keys policy"),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(securityKeysResourceName, "description", "Updated generated Security Keys policy"),
-					resource.TestCheckResourceAttr(securityKeysResourceName, "default", "false"),
-					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &passkeysPolicyID, true),
-					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &securityKeysPolicyID, false),
-				),
-			},
-			{
-				Config:             testAccFIDO2PolicyConfig_GeneratedSecurityKeys(environmentName, licenseID, "Updated generated Security Keys policy"),
-				ExpectNonEmptyPlan: false,
-				Check: resource.ComposeTestCheckFunc(
-					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &passkeysPolicyID, true),
-					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &securityKeysPolicyID, false),
-				),
+				PreConfig: func() {
+					if err := testAccFIDO2PolicySetDefault(ctx, p1Client.API.MFAAPIClient, environmentID, previousDefaultPolicyID); err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config:  testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, "Default state preserved"),
+				Destroy: true,
 			},
 		},
 	})
@@ -509,22 +518,12 @@ func TestAccFIDO2Policy_BadParameters(t *testing.T) {
 	})
 }
 
-func testAccFIDO2PolicyGeneratedImportID(environmentID, policyID *string) resource.ImportStateIdFunc {
-	return func(_ *terraform.State) (string, error) {
-		if *environmentID == "" || *policyID == "" {
-			return "", fmt.Errorf("environment and generated FIDO2 policy IDs must be available for import")
-		}
-
-		return fmt.Sprintf("%s/%s", *environmentID, *policyID), nil
-	}
-}
-
-func testAccFIDO2PolicyGeneratedPolicyID(ctx context.Context, apiClient *legacymfa.APIClient, t *testing.T, environmentID, name string, expectedDefault bool) string {
+func testAccFIDO2PolicyCurrentDefaultID(ctx context.Context, apiClient *legacymfa.APIClient, t *testing.T, environmentID, excludedPolicyID string) string {
 	t.Helper()
 
 	response, _, err := apiClient.FIDO2PolicyApi.ReadFIDO2Policies(ctx, environmentID).ExecuteInitialPage()
 	if err != nil {
-		t.Fatalf("Failed to discover generated FIDO2 policies: %v", err)
+		t.Fatalf("Failed to discover the current default FIDO2 policy: %v", err)
 	}
 	if response == nil {
 		t.Fatal("FIDO2 policy discovery returned an empty response")
@@ -535,31 +534,46 @@ func testAccFIDO2PolicyGeneratedPolicyID(ctx context.Context, apiClient *legacym
 		t.Fatal("FIDO2 policy discovery response did not contain embedded policies")
 	}
 
-	policies := embedded.GetFido2Policies()
-	for i := range policies {
-		policy := &policies[i]
-		if policy.GetName() != name {
-			continue
+	for _, policy := range embedded.GetFido2Policies() {
+		if policy.GetDefault() && policy.GetId() != "" && policy.GetId() != excludedPolicyID {
+			return policy.GetId()
 		}
-
-		defaultValue, ok := policy.GetDefaultOk()
-		if !ok {
-			t.Fatalf("Generated FIDO2 policy %q has no default classification", name)
-		}
-		if *defaultValue != expectedDefault {
-			t.Fatalf("Generated FIDO2 policy %q has default=%t, expected %t", name, *defaultValue, expectedDefault)
-		}
-
-		policyID := policy.GetId()
-		if policyID == "" {
-			t.Fatalf("Generated FIDO2 policy %q has no ID", name)
-		}
-
-		return policyID
 	}
 
-	t.Fatalf("Required generated FIDO2 policy %q was not found", name)
+	t.Fatal("No existing default FIDO2 policy was found")
 	return ""
+}
+
+func testAccFIDO2PolicySetDefault(ctx context.Context, apiClient *legacymfa.APIClient, environmentID, policyID string) error {
+	if policyID == "" {
+		return fmt.Errorf("default FIDO2 policy ID cannot be empty")
+	}
+
+	policy, _, err := apiClient.FIDO2PolicyApi.ReadOneFIDO2Policy(ctx, environmentID, policyID).Execute()
+	if err != nil {
+		return fmt.Errorf("failed to read FIDO2 policy before selecting it as default: %w", err)
+	}
+	if policy == nil {
+		return fmt.Errorf("FIDO2 policy read returned an empty response")
+	}
+
+	policy.Links = nil
+	policy.Id = nil
+	policy.Environment = nil
+	policy.CreatedAt = nil
+	policy.UpdatedAt = nil
+	policy.DeviceAuthenticationPolicies = nil
+	policy.SetDefault(true)
+
+	updated, _, err := apiClient.FIDO2PolicyApi.UpdateFIDO2Policy(ctx, environmentID, policyID).FIDO2Policy(*policy).Execute()
+	if err != nil {
+		return fmt.Errorf("failed to select the test FIDO2 policy as default: %w", err)
+	}
+	if updated == nil || !updated.GetDefault() {
+		return fmt.Errorf("the test FIDO2 policy was not selected as default")
+	}
+
+	return nil
 }
 
 func testAccFIDO2PolicyCheckRemoteDefault(ctx context.Context, p1Client **client.Client, environmentID, policyID *string, expectedDefault bool) resource.TestCheckFunc {
@@ -573,212 +587,37 @@ func testAccFIDO2PolicyCheckRemoteDefault(ctx context.Context, p1Client **client
 
 		policy, _, err := (*p1Client).API.MFAAPIClient.FIDO2PolicyApi.ReadOneFIDO2Policy(ctx, *environmentID, *policyID).Execute()
 		if err != nil {
-			return fmt.Errorf("failed to read generated FIDO2 policy %q: %w", *policyID, err)
+			return fmt.Errorf("failed to read FIDO2 policy %q: %w", *policyID, err)
 		}
 		if policy == nil {
-			return fmt.Errorf("generated FIDO2 policy %q returned an empty response", *policyID)
+			return fmt.Errorf("FIDO2 policy %q returned an empty response", *policyID)
 		}
 
 		defaultValue, ok := policy.GetDefaultOk()
 		if !ok {
-			return fmt.Errorf("generated FIDO2 policy %q has no remote default classification", *policyID)
+			return fmt.Errorf("FIDO2 policy %q has no remote default classification", *policyID)
 		}
 		if *defaultValue != expectedDefault {
-			return fmt.Errorf("generated FIDO2 policy %q has remote default=%t, expected %t", *policyID, *defaultValue, expectedDefault)
+			return fmt.Errorf("FIDO2 policy %q has remote default=%t, expected %t", *policyID, *defaultValue, expectedDefault)
 		}
 
 		return nil
 	}
 }
 
-func testAccFIDO2PolicyConfig_GeneratedPasskeys(environmentName, licenseID, description string) string {
-	return fmt.Sprintf(`
-			%[1]s
+func testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, description string) string {
+	descriptionConfig := ""
+	if description != "" {
+		descriptionConfig = fmt.Sprintf("description = %q", description)
+	}
 
-resource "pingone_mfa_fido2_policy" "%[2]s_passkeys" {
-  environment_id = pingone_environment.%[2]s.id
-  name           = "Passkeys"
-  description    = %[3]q
-
-  attestation_requirements = "NONE"
-  authenticator_attachment = "BOTH"
-
-  backup_eligibility = {
-    allow                         = true
-    enforce_during_authentication = true
-  }
-
-  device_display_name = "fidoPolicy.deviceDisplayName01"
-
-  discoverable_credentials = "REQUIRED"
-
-  mds_authenticators_requirements = {
-    enforce_during_authentication = false
-    option                        = "NONE"
-  }
-
-  relying_party_id = "pingone.com"
-
-  user_display_name_attributes = {
-    attributes = [
-      {
-        name = "email"
-      },
-      {
-        name = "name"
-        sub_attributes = [
-          {
-            name = "given"
-          },
-          {
-            name = "family"
-          }
-        ]
-      },
-      {
-        name = "username"
-      }
-    ]
-  }
-
-  user_presence_timeout = {
-    duration  = 2
-    time_unit = "MINUTES"
-  }
-
-  user_verification = {
-    enforce_during_authentication = true
-    option                        = "REQUIRED"
-  }
-}`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, description)
-}
-
-func testAccFIDO2PolicyConfig_GeneratedSecurityKeys(environmentName, licenseID, description string) string {
-	return fmt.Sprintf(`
-			%[1]s
-
-resource "pingone_mfa_fido2_policy" "%[2]s_passkeys" {
-  environment_id = pingone_environment.%[2]s.id
-  name           = "Passkeys"
-  description    = "Updated generated Passkeys policy"
-
-  attestation_requirements = "NONE"
-  authenticator_attachment = "BOTH"
-
-  backup_eligibility = {
-    allow                         = true
-    enforce_during_authentication = true
-  }
-
-  device_display_name = "fidoPolicy.deviceDisplayName01"
-
-  discoverable_credentials = "REQUIRED"
-
-  mds_authenticators_requirements = {
-    enforce_during_authentication = false
-    option                        = "NONE"
-  }
-
-  relying_party_id = "pingone.com"
-
-  user_display_name_attributes = {
-    attributes = [
-      {
-        name = "email"
-      },
-      {
-        name = "name"
-        sub_attributes = [
-          {
-            name = "given"
-          },
-          {
-            name = "family"
-          }
-        ]
-      },
-      {
-        name = "username"
-      }
-    ]
-  }
-
-  user_presence_timeout = {
-    duration  = 2
-    time_unit = "MINUTES"
-  }
-
-  user_verification = {
-    enforce_during_authentication = true
-    option                        = "REQUIRED"
-  }
-}
-
-resource "pingone_mfa_fido2_policy" "%[2]s_security_keys" {
-  environment_id = pingone_environment.%[2]s.id
-  name           = "Security Keys"
-  description    = %[3]q
-
-  attestation_requirements = "NONE"
-  authenticator_attachment = "CROSS_PLATFORM"
-
-  backup_eligibility = {
-    allow                         = false
-    enforce_during_authentication = true
-  }
-
-  device_display_name = "fidoPolicy.deviceDisplayName02"
-
-  discoverable_credentials = "PREFERRED"
-
-  mds_authenticators_requirements = {
-    enforce_during_authentication = false
-    option                        = "NONE"
-  }
-
-  relying_party_id = "pingone.com"
-
-  user_display_name_attributes = {
-    attributes = [
-      {
-        name = "email"
-      },
-      {
-        name = "name"
-        sub_attributes = [
-          {
-            name = "given"
-          },
-          {
-            name = "family"
-          }
-        ]
-      },
-      {
-        name = "username"
-      }
-    ]
-  }
-
-  user_presence_timeout = {
-    duration  = 2
-    time_unit = "MINUTES"
-  }
-
-  user_verification = {
-    enforce_during_authentication = true
-    option                        = "PREFERRED"
-  }
-}`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, description)
-}
-
-func testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name string) string {
 	return fmt.Sprintf(`
 		%[1]s
 
 resource "pingone_mfa_fido2_policy" "%[3]s" {
   environment_id = pingone_environment.%[2]s.id
-  name           = "%[3]s"
+  name           = %[4]q
+  %[5]s
 
   attestation_requirements = "NONE"
   authenticator_attachment = "PLATFORM"
@@ -811,7 +650,7 @@ resource "pingone_mfa_fido2_policy" "%[3]s" {
     enforce_during_authentication = false
     option                        = "DISCOURAGED"
   }
-}`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, name)
+}`, acctestlegacysdk.MinimalSandboxEnvironment(environmentName, licenseID), environmentName, resourceName, name, descriptionConfig)
 }
 
 func testAccFIDO2PolicyConfig_Full(resourceName, name string) string {
