@@ -127,6 +127,17 @@ func TestAccFIDO2Policy_DefaultPreserved(t *testing.T) {
 	var p1Client *client.Client
 	ctx := context.Background()
 
+	checkRemoteDefault := func(_ *terraform.State) error {
+		policy, _, err := p1Client.API.MFAAPIClient.FIDO2PolicyApi.ReadOneFIDO2Policy(ctx, environmentID, fido2PolicyID).Execute()
+		if err != nil {
+			return fmt.Errorf("failed to read default FIDO2 policy: %w", err)
+		}
+		if policy == nil || !policy.GetDefault() {
+			return fmt.Errorf("FIDO2 policy %q is not the remote default", fido2PolicyID)
+		}
+		return nil
+	}
+
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
 			acctest.PreCheckNoTestAccFlaky(t)
@@ -180,13 +191,13 @@ func TestAccFIDO2Policy_DefaultPreserved(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceFullName, "description", "Default state preserved"),
 					resource.TestCheckResourceAttr(resourceFullName, "default", "true"),
-					testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &fido2PolicyID, true),
+					checkRemoteDefault,
 				),
 			},
 			{
 				Config:             testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, resourceName, "Default state preserved"),
 				ExpectNonEmptyPlan: false,
-				Check:              testAccFIDO2PolicyCheckRemoteDefault(ctx, &p1Client, &environmentID, &fido2PolicyID, true),
+				Check:              checkRemoteDefault,
 			},
 		},
 	})
@@ -519,35 +530,6 @@ func testAccFIDO2PolicyDefaultPolicyID(ctx context.Context, apiClient *legacymfa
 
 	t.Fatal("No existing default FIDO2 policy was found")
 	return ""
-}
-
-func testAccFIDO2PolicyCheckRemoteDefault(ctx context.Context, p1Client **client.Client, environmentID, policyID *string, expectedDefault bool) resource.TestCheckFunc {
-	return func(_ *terraform.State) error {
-		if *p1Client == nil {
-			return fmt.Errorf("legacy API client is not initialized for the remote default check")
-		}
-		if *environmentID == "" || *policyID == "" {
-			return fmt.Errorf("environment and FIDO2 policy IDs must be available for the remote default check")
-		}
-
-		policy, _, err := (*p1Client).API.MFAAPIClient.FIDO2PolicyApi.ReadOneFIDO2Policy(ctx, *environmentID, *policyID).Execute()
-		if err != nil {
-			return fmt.Errorf("failed to read FIDO2 policy %q: %w", *policyID, err)
-		}
-		if policy == nil {
-			return fmt.Errorf("FIDO2 policy %q returned an empty response", *policyID)
-		}
-
-		defaultValue, ok := policy.GetDefaultOk()
-		if !ok {
-			return fmt.Errorf("FIDO2 policy %q has no remote default classification", *policyID)
-		}
-		if *defaultValue != expectedDefault {
-			return fmt.Errorf("FIDO2 policy %q has remote default=%t, expected %t", *policyID, *defaultValue, expectedDefault)
-		}
-
-		return nil
-	}
 }
 
 func testAccFIDO2PolicyConfig_NewEnv(environmentName, licenseID, resourceName, name, description string) string {
