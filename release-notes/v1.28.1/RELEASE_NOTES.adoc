@@ -1,0 +1,12 @@
+// Portal release notes fragment for v1.28.1
+// Prepend this block to asciidoc/modules/release_notes/pages/pingcli_release_notes.adoc
+
+[role="2026-12-29T12:00:00Z"]
+== {ping-cli} 1.28.1 (December 29, 2026)
+
+=== General
+[.ping_changetype-fixed]#Fixed#
+
+* resource/pingone_mfa_fido2_policy: Fixed preservation and API serialization of the Computed `default` attribute, removing spurious plan changes and request failures.
+
+link:https://github.com/pingidentity/pingcli/releases/tag/v1.28.1[View release on GitHub^]
