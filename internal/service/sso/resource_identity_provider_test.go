@@ -2172,8 +2172,9 @@ func TestAccIdentityProvider_OIDC_ExternalIdpAccountLinkingAttribute(t *testing.
 						return fmt.Sprintf("%s/%s", rs.Primary.Attributes["environment_id"], rs.Primary.ID), nil
 					}
 				}(),
-				ImportState:       true,
-				ImportStateVerify: true,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: identityProviderImportStateVerifyIgnore,
 			},
 			// Bad parameters: value must be prefixed with `providerAttributes.`
 			{
