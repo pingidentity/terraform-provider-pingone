@@ -315,9 +315,4 @@ resource "pingone_davinci_connector_instance" "httpConnector" {
     type  = "string"
     value = var.httpconnector_property_validity
   }
-  property {
-    name  = "whiteList"
-    type  = "string"
-    value = var.httpconnector_property_white_list
-  }
 }

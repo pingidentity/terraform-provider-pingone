@@ -3638,6 +3638,9 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `message` (string): The message to show to the user. Console display name: "Message".
 * `mfaPolicyId` (string): The ID of the MFA Policy to use during flow execution, such as "aa4b3e81-cf7e-8685-4b7b-7ec89cfcf7c8". If this value is empty or invalid at runtime, the default MFA policy is used. Console display name: "MFA Policy ID".
 * `nextEvent` (string): Console display name: "".
+* `passwordPopulation` (string): The user's population. This determines the policy used to validate the user's new password. For existing users that are setting a new password, select "Automatic" to use the population the signed-in user belongs to, with a fallback to the default population. For registering new users, select the population where the user will be created. For a dynamic value, select Use Population ID and enter a value in the Population ID field. Console display name: "Population".
+* `passwordPopulationId` (string): The ID of the population to use for password validation, such as "96c73ea4-ad79-40e0-92e7-1651287a9492". Console display name: "Population ID".
+* `passwordSectionLabel` (string): Console display name: "Password Requirements".
 * `pingIdDesktopContinueUrl` (string): Continue URL returned by an upstream Out-of-Band Start node (oobStart.continueLink). Used by Safari to complete PingID Desktop registration/authentication via the macOS SSO Extension. Console display name: "PingID Desktop Continue URL".
 * `pingIdDesktopCredentialCreationOptions` (string): Select the pingIdDesktopCredentialCreationOptions variable from the PingOne MFA > Create Device capability. Console display name: "PingID Desktop Credential Creation Options".
 * `pingIdDesktopCredentialRequestOptions` (string): Select the pingIdDesktopCredentialRequestOptions variable from the PingOne MFA > Create Device Authentication capability. Console display name: "PingID Desktop Credential Request Options".
@@ -6488,11 +6491,11 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `contentType` (string): Content Type of the response data. To apply output schema content type must be application/json. Console display name: "Success Response Content Type".
 * `contentTypeError` (string): Content Type of the response data. To apply output schema content type must be application/json. Console display name: "Error Response Content Type".
 * `customCSS` (string): Console display name: "CSS".
-* `customCSSByCdn` (string): Enter the CDN URL that hosts the CSS you would like to use. The CDN hostname must be listed in the Trusted Sites under the connector settings. Console display name: "CSS CDN URL".
+* `customCSSByCdn` (string): Enter the CDN URL that hosts the CSS you would like to use. Console display name: "CSS CDN URL".
 * `customHTML` (string): Console display name: "HTML Template".
-* `customHTMLByCdn` (string): Enter the CDN URL that hosts the HTML you would like to use. The CDN hostname must be listed in the Trusted Sites under the connector settings. Console display name: "HTML CDN URL".
+* `customHTMLByCdn` (string): Enter the CDN URL that hosts the HTML you would like to use. Console display name: "HTML CDN URL".
 * `customScript` (string): Write custom JavaScript. Caution: Custom code is for advanced users only. Before using custom code, review the security risks in the DaVinci documentation by searching for "Using custom code safely". Console display name: "Script".
-* `customScriptByCdn` (string): Enter the CDN URL that hosts the Javascript you would like to use. The CDN hostname must be listed in the Trusted Sites under the connector settings. Console display name: "Script CDN URL".
+* `customScriptByCdn` (string): Enter the CDN URL that hosts the Javascript you would like to use. Console display name: "Script CDN URL".
 * `customUrl` (string): Console display name: "URL".
 * `delayTime` (string): Time to wait for response to be sent in milliseconds. Default: 50. Console display name: "Delay Time (ms)".
 * `description` (string): Console display name: "Add form fields that you would wish the user to populate.".
@@ -6537,7 +6540,6 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `useRecaptcha` (string): Add sk-component skrecaptcha to use this feature. Console display name: "Use Recaptcha Verification".
 * `validationRules` (string): Define validation rules for the form inputs, such as format, minimum length, or whether the input is required. Console display name: "Form Validation Rules".
 * `validity` (string): Expiry time in milliseconds. Default is 86400000 (1 day). Console display name: "Validity".
-* `whiteList` (string): Enter the hostname for the trusted sites that host your HTML. Note: Ensure that the content hosted on these sites can be trusted and that publishing safeguards are in place to prevent unexpected issues. Console display name: "Trusted Sites".
 
 
 Example:
@@ -12749,7 +12751,7 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `enabled` (string): Enable or disable the user's account. Console display name: "Enable User".
 * `envId` (string): Your PingOne environment ID. Console display name: "Environment ID".
 * `envRegionInfo` (string): If you want to connect with a different PingOne environment, enter the environment and credential information below. Console display name: "The default PingOne environment is configured automatically.".
-* `escapeIdentifier` (string): Make usernames with special characters more searchable. Console display name: "Search Special-Character Usernames".
+* `escapeIdentifier` (string): The environment can force identifier escaping on. Otherwise, this setting controls escaping of quotes, backslashes, and control characters. Custom SCIM filters are not changed. Console display name: "Search Special-Character Usernames".
 * `externalId` (string): ID of a user at an identity provider. Console display name: "External ID".
 * `family` (string): Console display name: "Family Name".
 * `filterCondition` (string): Console display name: "Filter Condition".
@@ -12921,6 +12923,7 @@ Properties (used under the `properties` block in the resource as a key in the JS
 * `idleTimeout` (string): The amount of time that the session will remain valid after the user becomes inactive. Console display name: "Idle Timeout".
 * `linkWithP1User` (string): When enabled, DaVinci creates or updates a linked PingOne user account using attributes from the external IdP. Console display name: "Link with PingOne User".
 * `loginHint` (string): Username to prepopulate at the external IdP. Console display name: "Login Hint".
+* `omitEmptyClaims` (string): When enabled, claims with an empty string value are omitted from the ID and access tokens. When disabled, the claims are always included. Console display name: "Omit Empty Claims".
 * `overrideAuthState` (string): User and authentication methods are mapped automatically unless you override them here. Console display name: "Override User and Authentication Methods".
 * `policyPurpose` (string): Specify whether this policy is intended for users to authenticate at Microsoft via the OpenID Connect protocol or to fulfill the multi-factor authentication requirement as defined in Entra ID external authentication method. Console display name: "Policy Purpose".
 * `population` (string): The PingOne population to use when authenticating the user. Console display name: "PingOne Population".
@@ -13120,6 +13123,7 @@ Possible values are SIGNOUT, CHANGE_DEVICE, ADD_DEVICE. Any other reason will ge
 * `templateVariables` (string): If Custom variables are defined in the notification body, map them here. Console display name: "Notification Variables".
 * `templateVariant` (string): The name of a custom notification defined in PingOne. If the form you want is not listed, select Enter Custom Value. Console display name: "Notification Name".
 * `timeUnit` (string): The units of time used to indicate the authentication code duration. Console display name: "Time Unit".
+* `useCallback` (boolean): Register a callback url with the MFA service so it calls back into the flow when the push completes. Console display name: "Use Webhook Callback".
 * `useDeviceOrderJsonAttributes` (string): Console display name: "Input attributes as JSON?".
 * `userAgent` (string): Browser user agent. Console display name: "User Agent".
 * `userApproval` (string): Specify whether the user will need to approve the authentication after they scan the authentication code using a mobile application. Console display name: "User Approval".
@@ -13513,33 +13517,6 @@ Properties (used under the `properties` block in the resource as a key in the JS
 
 Example:
 {{ tffile (printf "%s" "examples/davinci-connector-instances/inveridConnector.tf") }}
-
-
-## SAML IdP
-
-Connector ID (`connector.id` in the resource): `samlIdpConnector`
-
-Properties (used under the `properties` block in the resource as a key in the JSON object):
-
-* `allowUnencryptedAssertion` (string): When enabled, DaVinci accepts SAML assertions from the identity provider that are not encrypted. Only enable this for low-risk transactions in an environment where encryption is not possible. Console display name: "Allow Unencrypted Assertions".
-* `audience` (string): The audience value to provide in the SAML request, such as "https://sp.example.com". This value must match one of the audiences listed in the SAML assertion. When this field is blank, the connector uses the DaVinci entity ID. Console display name: "Audience Parameter".
-* `authType` (string): Console display name: "".
-* `authnContextClassRef` (string): The Context Class Reference to use for the transaction, such as "{ "comparison": "exact", "class_refs": ["urn:oasis:names:tc:SAML:2.0:ac:classes:Password"] }". This allows you to define the type of authentication required for the transaction. Console display name: "Authentication Context Class Reference".
-* `button` (string): Console display name: "Sign On with SAML IdP".
-* `forceAuthn` (string): When enabled, the user must re-authenticate even if they have an existing session. Enable this for high-value and high-risk transactions. Console display name: "Force Authentication".
-* `nameIdFormat` (string): Select the name format used by the identity provider. Console display name: "".
-* `notBeforeSkew` (string): The allowable difference in time between when a SAML assertion becomes valid and the current time, in seconds. Use this to accommodate for differences in clock time between systems. Console display name: "NotBeforeSkew Parameter".
-* `relayState` (string): Optional information to include when sending the SAML request to the identity provider, formatted as a URL. This information is included in the response from the identity provider. Console display name: "RelayState Parameter".
-* `requireSessionIndex` (string): When enabled, a unique session identifier is carried through the authentication process and allows DaVinci to identify the user's session. Enable this for improved security. Console display name: "".
-* `saml` (string): Console display name: "".
-* `showPoweredBy` (string): Console display name: "".
-* `signRequest` (string): When enabled, DaVinci signs the SAML request using the X.509 certificate. The certificate is provided to the identity provider through the DaVinci SAML SP Metadata URL, which is available in the connector settings. Console display name: "".
-* `skipButtonPress` (string): Console display name: "".
-* `specificConnectionId` (string): The ID of another DaVinci SAML connector instance, such as "f33f64e40bcf79c2ce86ad0dcc563457". Populate this with a variable to dynamically change which SAML connector is used based on the context of the flow. Console display name: "ID of SAML IdP Connection".
-
-
-Example:
-{{ tffile (printf "%s" "examples/davinci-connector-instances/samlIdpConnector.tf") }}
 
 
 ## SAP Identity API

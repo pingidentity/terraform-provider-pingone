@@ -136,6 +136,11 @@ resource "pingone_davinci_connector_instance" "pingOneAuthenticationConnector" {
     value = var.pingoneauthenticationconnector_property_login_hint
   }
   property {
+    name  = "omitEmptyClaims"
+    type  = "string"
+    value = var.pingoneauthenticationconnector_property_omit_empty_claims
+  }
+  property {
     name  = "overrideAuthState"
     type  = "string"
     value = var.pingoneauthenticationconnector_property_override_auth_state

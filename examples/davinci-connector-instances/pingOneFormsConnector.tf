@@ -151,6 +151,21 @@ resource "pingone_davinci_connector_instance" "pingOneFormsConnector" {
     value = var.pingoneformsconnector_property_next_event
   }
   property {
+    name  = "passwordPopulation"
+    type  = "string"
+    value = var.pingoneformsconnector_property_password_population
+  }
+  property {
+    name  = "passwordPopulationId"
+    type  = "string"
+    value = var.pingoneformsconnector_property_password_population_id
+  }
+  property {
+    name  = "passwordSectionLabel"
+    type  = "string"
+    value = var.pingoneformsconnector_property_password_section_label
+  }
+  property {
     name  = "pingIdDesktopContinueUrl"
     type  = "string"
     value = var.pingoneformsconnector_property_ping_id_desktop_continue_url
