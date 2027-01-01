@@ -441,6 +441,11 @@ resource "pingone_davinci_connector_instance" "pingOneMfaConnector" {
     value = var.pingonemfaconnector_property_time_unit
   }
   property {
+    name  = "useCallback"
+    type  = "boolean"
+    value = var.pingonemfaconnector_property_use_callback
+  }
+  property {
     name  = "useDeviceOrderJsonAttributes"
     type  = "string"
     value = var.pingonemfaconnector_property_use_device_order_json_attributes
